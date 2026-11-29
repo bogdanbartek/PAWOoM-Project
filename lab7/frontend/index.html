@@ -54,7 +54,11 @@
   #flash.ok { background: var(--ok-soft); } #flash.err { background: var(--err-soft); }
   .badge { padding: 2px 8px; border-radius: 10px; background: #666; color: #fff; font-size: 12px; white-space: nowrap; }
   .badge.ok { background: var(--ok); } .badge.err { background: var(--err); } .badge.warn { background: #b07900; }
-  #infra { display: flex; flex-wrap: wrap; gap: 6px; }
+  #infra { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; }
+  header label { color: #cfe; }
+  .hint { padding: 4px 16px; }
+  #logpanel > summary { cursor: pointer; padding: 2px 0; }
+  #logpanel h3 { gap: 10px; }
   pre { background: #fff; border: 1px solid var(--line); padding: 8px; max-height: 280px; overflow: auto; margin: 0; white-space: pre-wrap; }
   .subnav { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 10px; }
   .subnav button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
@@ -79,8 +83,11 @@
 <header>
   <b>Wypożyczalnia hulajnóg</b>
   <nav id="nav"></nav>
+  <span id="infra"></span>
+  <label class="small"><input type="checkbox" id="auto" checked> odświeżaj co 5 s</label>
 </header>
 <div id="flash">Gotowe.</div>
+<div class="hint muted small">Plakietki: bramka, usługi zarejestrowane w Eurece (odświeżanie do ok. 30 s) i kolejki RabbitMQ (wiadomości · konsumenci w tle). Log zapytań jest na dole strony.</div>
 
 <main>
 
@@ -171,14 +178,7 @@
 
 <!-- ======================================================= PANEL TECHNICZNY -->
 <section id="view-tech" hidden>
-  <div class="card">
-    <div class="row" style="justify-content:space-between">
-      <div id="infra"></div>
-      <label class="small"><input type="checkbox" id="auto" checked> odświeżaj co 5 s</label>
-    </div>
-    <p class="muted small" style="margin:8px 0 0">Konsumenci zdarzeń działają w tle, więc kolejki zwykle są puste. Zepsute zdarzenia trafiają do pawoom.dead-letter.
-      Stan Eureki odświeża się z opóźnieniem do ok. 30 s.</p>
-  </div>
+  <p class="muted small">Konsumenci zdarzeń działają w tle, więc kolejki zwykle są puste (plakietki u góry). Zepsute zdarzenia trafiają do pawoom.dead-letter.</p>
   <div class="subnav" id="subnav"></div>
 
   <div class="card" id="tech-events">
@@ -211,16 +211,22 @@
     <p class="muted small">Test ręczny 503: <code>docker compose stop scooter-service</code>, potem spróbuj utworzyć płatność albo ubezpieczenie; na koniec <code>docker compose start scooter-service</code>.</p>
   </div>
 
-  <div class="card">
-    <h3 style="margin-top:0">Wynik ostatniej akcji</h3>
-    <pre id="detail">(tu pojawi się odpowiedź; kliknięcie wiersza w logu pokazuje jego pełną treść)</pre>
-    <h3>Log zapytań <button id="btn-clear">wyczyść</button></h3>
-    <div class="scroll"><table id="logtbl">
-      <thead><tr><th>czas</th><th>metoda</th><th>ścieżka</th><th>status</th><th>X-Cache</th><th>X-Gateway</th><th>ms</th><th>odpowiedź</th></tr></thead>
-      <tbody id="log"></tbody>
-    </table></div>
-  </div>
 </section>
+
+<!-- ============================================ PANEL LOGÓW (wszystkie widoki, jak w LAB6) -->
+<details class="card" id="logpanel" open>
+  <summary><b>Wynik ostatniej akcji i log zapytań</b> <span class="muted small" id="log-count"></span></summary>
+  <h3>Wynik ostatniej akcji</h3>
+  <pre id="detail">(tu pojawi się odpowiedź; kliknięcie wiersza w logu pokazuje jego pełną treść)</pre>
+  <h3 class="row" style="align-items:center">Log zapytań
+    <button id="btn-clear">wyczyść</button>
+    <label class="small" style="font-weight:normal"><input type="checkbox" id="log-bg"> pokazuj też odświeżanie w tle (GET list co 5 s)</label>
+  </h3>
+  <div class="scroll"><table id="logtbl">
+    <thead><tr><th>czas</th><th>metoda</th><th>ścieżka</th><th>status</th><th>X-Cache</th><th>X-Gateway</th><th>ms</th><th>odpowiedź</th></tr></thead>
+    <tbody id="log"></tbody>
+  </table></div>
+</details>
 
 </main>
 
@@ -277,7 +283,7 @@ async function call(method, path, body, silent) {
   };
   try { out.data = JSON.parse(text); } catch (e) { /* nie JSON */ }
   if (negTrace && !silent) negTrace.push(out);
-  if (!silent) {
+  if (!silent || $('log-bg').checked) {
     logRows.unshift({ t: new Date().toLocaleTimeString('pl-PL'), method, path, status: out.status, cache: out.cache, gw: out.gw, ms: out.ms, text });
     if (logRows.length > 300) logRows.pop();
     renderLog();
@@ -295,6 +301,11 @@ function renderLog() {
     tr.onclick = () => { $('detail').textContent = r.method + ' ' + r.path + ' -> ' + r.status + '\n' + pretty(r.text); };
     tb.append(tr);
   }
+  $('log-count').textContent = logRows.length ? '(' + logRows.length + ' zapytań)' : '';
+}
+
+function showDetail(label, r) {
+  $('detail').textContent = label + ' -> ' + r.status + (r.cache ? '   (X-Cache: ' + r.cache + ')' : '') + '\n' + pretty(r.text);
 }
 
 function flashText(text, ok) { const f = $('flash'); f.textContent = text; f.className = ok ? 'ok' : 'err'; }
@@ -303,8 +314,9 @@ function flash(label, r) { flashText(label + ': ' + (r.ok ? 'OK' : r.status + ' 
 async function act(label, method, path, body) {
   const r = await call(method, path, body);
   flash(label, r);
-  $('detail').textContent = label + ' -> ' + r.status + '\n' + pretty(r.text);
+  showDetail(label, r);
   refresh();
+  setTimeout(loadInfra, 1500);   // liczniki kolejek RabbitMQ odświeżają się z opóźnieniem
   return r;
 }
 
@@ -413,6 +425,7 @@ async function payAndRide() {
     const li = progress(label, 'busy');
     const r = await call(method, path, body);
     li.remove();
+    showDetail(label + ' (' + method + ' ' + path + ')', r);
     if (!r.ok) {
       progress(label + ': ' + r.status + ' ' + detailOf(r), 'err');
       flashText('Nie udało się wypożyczyć: ' + detailOf(r), false);
@@ -821,10 +834,12 @@ function init() {
   renderNeg();
   showSubtab('events');
   loadPricing().then(() => { const h = location.hash.slice(1); showView(VIEWS.some(v => v[0] === h) ? h : 'client'); });
+  loadInfra();
   setInterval(() => {
-    if (view === 'tech' && !$('auto').checked) return;
+    if (!$('auto').checked) return;
+    loadInfra();
     if (view === 'client') renderRentals();   // lista hulajnóg bez migania wyboru
-    else refresh(true);
+    else if (view === 'staff') loadStaff();
   }, 5000);
 }
 

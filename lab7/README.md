@@ -1618,7 +1618,7 @@ docker compose ps
 # po ok. 1–1,5 min (rejestr Eureki): aplikacja http://127.0.0.1:8090
 ```
 
-W przeglądarce: **Klient** (wybór hulajnogi → dni → polisa → dane → „Zapłać i jedź” → „Zwróć hulajnogę” → status kaucji), **Obsługa** (przeglądy „Sprawna”/„Uszkodzona”, serwis, flota z licznikiem do serwisu, kaucje, katalog polis), **Panel techniczny** (Eureka, kolejki z liczbą konsumentów i DLQ, ręczne `/consume`, dowolne zapytanie API, testy negatywne, log zapytań). Hulajnogi dodaje się w widoku Obsługa.
+W przeglądarce: **Klient** (wybór hulajnogi → dni → polisa → dane → „Zapłać i jedź” → „Zwróć hulajnogę” → status kaucji), **Obsługa** (przeglądy „Sprawna”/„Uszkodzona”, serwis, flota z licznikiem do serwisu, kaucje, katalog polis), **Panel techniczny** (ręczne `/consume`, dowolne zapytanie API, testy negatywne). Jak w LAB6, w każdym widoku górny pasek pokazuje plakietki stanu (bramka, usługi w Eurece, kolejki RabbitMQ z liczbą konsumentów i DLQ), a na dole strony jest „Wynik ostatniej akcji” i „Log zapytań” (z X-Cache i X-Gateway; opcjonalnie także odświeżanie w tle). Hulajnogi dodaje się w widoku Obsługa.
 
 **Testy jednostkowe** (bez sieci; atrapy Eureki i `InMemoryEventBroker`), w każdej usłudze `python -m pytest tests -q`:
 
