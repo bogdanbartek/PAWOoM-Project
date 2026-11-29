@@ -2,194 +2,253 @@
 <html lang="pl">
 <head>
 <meta charset="utf-8">
-<title>LAB6 - podgląd</title>
+<title>Wypożyczalnia hulajnóg – LAB7</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-  body { font: 14px/1.4 system-ui, Segoe UI, sans-serif; margin: 0; background: #f4f4f4; color: #111; }
-  header { background: #222; color: #fff; padding: 8px 12px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-  header b { margin-right: 8px; }
-  main, .wrap { padding: 10px 12px; }
-  .badge { padding: 2px 8px; border-radius: 10px; background: #666; font-size: 12px; white-space: nowrap; }
-  .badge.ok { background: #1f7a3d; color: #fff; } .badge.err { background: #b3261e; color: #fff; } .badge.warn { background: #b07900; color: #fff; }
-  #flash { padding: 6px 12px; background: #e8e8e8; border-bottom: 1px solid #ccc; font-family: Consolas, monospace; font-size: 12px; }
-  #flash.ok { background: #dff2e3; } #flash.err { background: #fadbd8; }
-  nav { padding: 8px 12px 0; display: flex; gap: 4px; flex-wrap: wrap; }
-  nav button { padding: 6px 14px; border: 1px solid #bbb; border-bottom: none; background: #e6e6e6; cursor: pointer; }
-  nav button.on { background: #fff; font-weight: bold; }
-  section { background: #fff; border: 1px solid #bbb; padding: 10px; }
-  form { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
-  input { padding: 4px 6px; border: 1px solid #aaa; }
-  input.n { width: 120px; } input.t { width: 180px; }
-  button { cursor: pointer; padding: 4px 10px; }
-  table { border-collapse: collapse; width: 100%; background: #fff; }
-  th, td { border: 1px solid #ddd; padding: 3px 8px; text-align: left; vertical-align: top; }
-  th { background: #eee; }
-  td button { margin-right: 4px; padding: 1px 8px; }
-  .ok { color: #1f7a3d; } .err { color: #b3261e; } .muted { color: #777; }
-  .mono, pre { font-family: Consolas, monospace; font-size: 12px; }
-  pre { background: #fff; border: 1px solid #ccc; padding: 8px; max-height: 260px; overflow: auto; margin: 0; white-space: pre-wrap; }
-  h3 { margin: 14px 0 6px; font-size: 14px; }
-  #logtbl tr { cursor: pointer; } #logtbl tr:hover { background: #f0f6ff; }
-  .scroll { max-height: 340px; overflow: auto; }
-  #demo-grid { display: flex; gap: 18px; flex-wrap: wrap; }
-  #demo-list { margin: 0; padding: 0 0 0 24px; min-width: 330px; }
-  #demo-list li { padding: 3px 6px; color: #999; }
-  #demo-list li.avail { cursor: pointer; color: #111; }
-  #demo-list li.done { color: #1f7a3d; }
-  #demo-list li.cur { background: #fff1b8; font-weight: bold; }
-  #demo-main { flex: 1; min-width: 340px; }
-  #demo-nav { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  #demo-nav button { padding: 6px 14px; }
-  #d-go { background: #1f7a3d; color: #fff; border: 1px solid #14572b; font-weight: bold; }
-  #d-go:disabled { background: #8aa; }
-  .box { border: 1px solid #ccc; background: #fafafa; padding: 8px 12px; margin: 10px 0; }
-  .box p { margin: 4px 0 8px; }
-  .box code { display: block; background: #eee; padding: 4px 8px; font: 12px Consolas, monospace; word-break: break-all; }
-  #neg-table td.grp { background: #e9eef6; font-weight: bold; }
+  :root { --bg: #f3f5f4; --card: #fff; --fg: #18201d; --muted: #66716d; --line: #d6ddda;
+          --accent: #0f6b5c; --accent-soft: #e0f0eb; --warn: #9a5b00; --warn-soft: #fbefd9;
+          --err: #b3261e; --err-soft: #fadbd8; --ok: #1f7a3d; --ok-soft: #dff2e3; }
+  * { box-sizing: border-box; }
+  body { font: 15px/1.45 system-ui, "Segoe UI", sans-serif; margin: 0; background: var(--bg); color: var(--fg); }
+  header { background: #16201d; color: #fff; padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  header b { font-size: 16px; margin-right: 8px; }
+  header nav { display: flex; gap: 4px; flex-wrap: wrap; }
+  header nav button { background: transparent; color: #cfe; border: 1px solid #3c4a45; border-radius: 6px; padding: 6px 14px; cursor: pointer; font: inherit; }
+  header nav button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+  main { max-width: 1180px; margin: 0 auto; padding: 16px; }
+  h2 { font-size: 18px; margin: 4px 0 12px; }
+  h3 { font-size: 15px; margin: 18px 0 8px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin-bottom: 14px; }
+  .muted { color: var(--muted); } .small { font-size: 13px; }
+  .ok { color: var(--ok); } .err { color: var(--err); } .warn { color: var(--warn); }
+  .mono, pre, code { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; }
+  button { font: inherit; cursor: pointer; padding: 5px 12px; border-radius: 6px; border: 1px solid #b8c2be; background: #f7f9f8; }
+  button:disabled { opacity: .5; cursor: default; }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; padding: 8px 18px; }
+  button.danger { border-color: var(--err); color: var(--err); }
+  input, select { font: inherit; padding: 5px 8px; border: 1px solid #b8c2be; border-radius: 6px; }
+  input.n { width: 110px; }
+  label.f { display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: var(--muted); }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+  .grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+  .pick { border: 2px solid var(--line); border-radius: 10px; padding: 10px 12px; background: #fff; cursor: pointer; text-align: left; }
+  .pick:hover { border-color: #93b8ae; }
+  .pick.sel { border-color: var(--accent); background: var(--accent-soft); }
+  .pick .t { font-weight: 600; display: flex; justify-content: space-between; gap: 8px; }
+  .cat { display: inline-block; min-width: 24px; text-align: center; border-radius: 5px; font-weight: 700; font-size: 12px; padding: 1px 6px; color: #fff; }
+  .cat-S { background: #6b3fa0; } .cat-A { background: #0f6b5c; } .cat-B { background: #2f6fb0; } .cat-C { background: #7a7f7d; }
+  .price { font-size: 20px; font-weight: 700; }
+  .step { display: flex; gap: 10px; align-items: baseline; }
+  .step .no { background: var(--accent); color: #fff; border-radius: 50%; width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; flex: none; }
+  .sum { display: grid; grid-template-columns: 1fr auto; gap: 4px 20px; max-width: 420px; }
+  .sum .tot { font-weight: 700; border-top: 1px solid var(--line); padding-top: 4px; }
+  .pill { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+  .p-ok { background: var(--ok-soft); color: var(--ok); } .p-warn { background: var(--warn-soft); color: var(--warn); }
+  .p-err { background: var(--err-soft); color: var(--err); } .p-info { background: #e5eefb; color: #2f5f9e; } .p-mute { background: #eceeed; color: #555; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { border-bottom: 1px solid #e3e8e6; padding: 6px 8px; text-align: left; vertical-align: top; }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  td button { margin: 0 4px 2px 0; padding: 2px 10px; }
+  .tbl { overflow-x: auto; }
+  #flash { padding: 7px 16px; font-size: 13px; background: #e6ebe9; border-bottom: 1px solid var(--line); }
+  #flash.ok { background: var(--ok-soft); } #flash.err { background: var(--err-soft); }
+  .badge { padding: 2px 8px; border-radius: 10px; background: #666; color: #fff; font-size: 12px; white-space: nowrap; }
+  .badge.ok { background: var(--ok); } .badge.err { background: var(--err); } .badge.warn { background: #b07900; }
+  #infra { display: flex; flex-wrap: wrap; gap: 6px; }
+  pre { background: #fff; border: 1px solid var(--line); padding: 8px; max-height: 280px; overflow: auto; margin: 0; white-space: pre-wrap; }
+  .subnav { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 10px; }
+  .subnav button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .progress { list-style: none; padding: 0; margin: 10px 0 0; }
+  .progress li { padding: 2px 0; }
+  .rental { border-left: 4px solid var(--accent); }
+  #logtbl tr { cursor: pointer; } #logtbl tr:hover { background: #f0f6f4; }
+  .scroll { max-height: 320px; overflow: auto; }
+  #neg-table td.grp { background: #e8efed; font-weight: 700; }
   #neg-table td.res { cursor: pointer; font-family: Consolas, monospace; font-size: 12px; }
-  #neg-table .why { color: #666; font-size: 12px; }
-  #neg-sum { font-weight: bold; margin-left: 10px; }
-  #neg-table tr.xrow > td { background: #fbfbfb; padding: 6px 10px 10px; }
-  .xchg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
-  .xchg b { display: block; margin-bottom: 2px; font-size: 12px; }
-  .xchg pre { max-height: 240px; }
-  .xrow details { margin-top: 8px; }
-  .xrow summary { cursor: pointer; color: #555; font-size: 12px; }
+  #neg-table .why { color: var(--muted); font-size: 12px; }
+  #neg-table tr.xrow > td { background: #fafbfb; }
+  .xchg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 4px 0; }
+  .bar { height: 6px; background: #e3e8e6; border-radius: 3px; width: 70px; display: inline-block; vertical-align: middle; margin-right: 6px; }
+  .bar i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+  .bar.full i { background: var(--warn); }
+  @media (max-width: 640px) { .xchg { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
 
 <header>
-  <b>LAB6 podgląd</b>
-  <span id="infra"></span>
-  <label><input type="checkbox" id="auto" checked> odświeżaj co 5 s</label>
+  <b>Wypożyczalnia hulajnóg</b>
+  <nav id="nav"></nav>
 </header>
 <div id="flash">Gotowe.</div>
-<div class="wrap muted" style="padding-top:4px">Stan Eureki odświeża się z opóźnieniem do ok. 30 s, a liczniki kolejek RabbitMQ do kilku sekund.</div>
 
-<nav id="nav"></nav>
 <main>
 
-<section id="tab-demo">
-  <p class="muted">Jeden krok na raz. Najpierw przeczytaj, co zaraz się stanie, potem kliknij zielony przycisk i obejrzyj wynik.
-     Patrz też na plakietki u góry (kolejki RabbitMQ) oraz na log na dole.</p>
-  <div id="demo-grid">
-    <ol id="demo-list"></ol>
-    <div id="demo-main">
-      <div id="demo-nav">
-        <button id="d-prev">← Wstecz</button>
-        <b id="d-pos"></b>
-        <button id="d-go"></button>
-        <button id="d-next">Dalej →</button>
-        <button id="d-reset" title="Nowa hulajnoga i nowa płatność; stare zostają w tabelach">↺ Od nowa</button>
-      </div>
-      <h3 id="d-title"></h3>
-      <div class="box">
-        <b>Co się teraz stanie</b>
-        <p id="d-what"></p>
-        <code id="d-req"></code>
-      </div>
-      <div class="box" id="d-result" hidden>
-        <b>Wynik</b>
-        <p id="d-status"></p>
-        <pre id="d-body"></pre>
-        <p><b>Na co spojrzeć:</b> <span id="d-look"></span></p>
-      </div>
+<!-- ================================================================ KLIENT -->
+<section id="view-client">
+  <div class="card">
+    <div class="step"><span class="no">1</span><h2>Wybierz hulajnogę</h2></div>
+    <div class="row" style="margin-bottom:10px">
+      <label class="f">Kategoria
+        <select id="c-filter"><option value="">wszystkie</option><option>S</option><option>A</option><option>B</option><option>C</option></select>
+      </label>
+      <span class="muted small" id="c-pricing"></span>
+    </div>
+    <div class="grid" id="c-scooters"></div>
+  </div>
+
+  <div class="card" id="c-step2" hidden>
+    <div class="step"><span class="no">2</span><h2>Na ile dni?</h2></div>
+    <div class="row">
+      <label class="f">Liczba dni (1–30)<input class="n" id="c-days" type="number" min="1" max="30" value="3"></label>
+      <div><div class="muted small">Cena wypożyczenia</div><div class="price" id="c-rental-price">–</div></div>
     </div>
   </div>
+
+  <div class="card" id="c-step3" hidden>
+    <div class="step"><span class="no">3</span><h2>Wybierz ubezpieczenie</h2></div>
+    <p class="muted small">Polisy zewnętrznego ubezpieczyciela. Kaucja wraca po zwrocie hulajnogi, gdy przegląd potwierdzi, że jest sprawna.</p>
+    <div class="grid" id="c-policies"></div>
+  </div>
+
+  <div class="card" id="c-step4" hidden>
+    <div class="step"><span class="no">4</span><h2>Twoje dane</h2></div>
+    <form id="c-form" class="row">
+      <label class="f">Imię<input id="c-first" required maxlength="50" value="Jan"></label>
+      <label class="f">Nazwisko<input id="c-last" required maxlength="50" value="Kowalski"></label>
+      <label class="f">E-mail<input id="c-email" type="email" required value="jan.kowalski@example.com"></label>
+      <label class="f">Telefon<input id="c-phone" required value="+48 600 100 200"></label>
+    </form>
+    <h3>Do zapłaty</h3>
+    <div class="sum" id="c-summary"></div>
+    <p><button class="primary" id="c-pay">Zapłać i jedź</button></p>
+    <ul class="progress" id="c-progress"></ul>
+  </div>
+
+  <h2 style="margin-top:22px">Moje wypożyczenia</h2>
+  <div id="c-rentals"><p class="muted">Brak wypożyczeń w tej przeglądarce.</p></div>
 </section>
 
-<section id="tab-scooters">
-  <form id="f-scooter">
-    id <input class="n" id="s-id"> nazwa <input class="t" id="s-name" value="Hulajnoga"> model <input class="t" id="s-model" value="Xiaomi Mi 4 Pro">
-    <button>Dodaj hulajnogę</button> <button type="button" id="r-scooters">Odśwież</button>
-  </form>
-  <table><thead><tr><th>id</th><th>nazwa</th><th>model</th><th>status</th><th>akcje</th></tr></thead><tbody id="t-scooters"></tbody></table>
-</section>
-
-<section id="tab-payments">
-  <form id="f-payment">
-    id <input class="n" id="p-id"> scooter_id <input class="n" id="p-scooter" list="scooterIds"> kwota <input class="n" id="p-amount" value="200">
-    <button>Utwórz płatność</button> <button type="button" id="r-payments">Odśwież</button>
-  </form>
-  <table><thead><tr><th>id</th><th>scooter_id</th><th>kwota</th><th>status</th><th>akcje</th></tr></thead><tbody id="t-payments"></tbody></table>
-</section>
-
-<section id="tab-insurances">
-  <form id="f-insurance">
-    id <input class="n" id="i-id"> scooter_id <input class="n" id="i-scooter" list="scooterIds"> składka % <input class="n" id="i-rate" value="5" title="Procent kwoty każdej opłaconej płatności">
-    <button>Utwórz polisę</button> <button type="button" id="r-insurances">Odśwież</button>
-  </form>
-  <table><thead><tr><th>id</th><th>scooter_id</th><th>składka %</th><th>status</th><th>akcje</th></tr></thead><tbody id="t-insurances"></tbody></table>
-  <h3>Pokrycie ubezpieczeniowe (powstaje ze zdarzeń płatności tylko dla hulajnóg z aktywną polisą; składka = kwota × stawka % z polisy)</h3>
-  <table><thead><tr><th>payment_id</th><th>polisa</th><th>scooter_id</th><th>stawka %</th><th>składka zł</th><th>payments_covered</th></tr></thead><tbody id="t-coverage"></tbody></table>
-</section>
-
-<section id="tab-jobs">
-  <form id="f-job">
-    id <input class="n" id="j-id"> scooter_id <input class="n" id="j-scooter" list="scooterIds"> opis <input class="t" id="j-desc" value="Wymiana hamulca">
-    <button>Utwórz zlecenie</button> <button type="button" id="r-jobs">Odśwież</button>
-  </form>
-  <table><thead><tr><th>id</th><th>scooter_id</th><th>opis</th><th>status</th><th>akcje</th></tr></thead><tbody id="t-jobs"></tbody></table>
-</section>
-
-<section id="tab-events">
-  <p>Opłacenie płatności wrzuca zdarzenie do RabbitMQ (do dwóch kolejek). Usługi odbierają je dopiero po kliknięciu poniżej.
-     Zobacz, jak zmienia się liczba wiadomości w kolejkach na pasku u góry.</p>
-  <p>
-    <button id="b-consume-scooter">Odbierz zdarzenia: Scooter (statystyki hulajnogi)</button>
-    <button id="b-consume-ins">Odbierz zdarzenia: Insurance (pokrycie)</button>
-  </p>
-  <form id="f-summary">
-    Statystyki płatności hulajnogi, id <input class="n" id="e-scooter" list="scooterIds"> <button>Pokaż</button>
-    <span class="muted">(kliknij dwa razy: w logu zobaczysz X-Cache MISS, potem HIT)</span>
-  </form>
-</section>
-
-<section id="tab-neg">
-  <p>Każdy test celowo robi coś źle i sprawdza, czy usługa odmówi z właściwym kodem HTTP.
-     <span class="ok">✔</span> oznacza, że system zachował się poprawnie, czyli odrzucił złe żądanie.
-     Pod każdym uruchomionym testem widać pełne zapytanie (metoda, adres, ciało JSON) i pełną odpowiedź (kod, nagłówki z bramki, ciało).
-     Kliknięcie wyniku zwija i rozwija ten podgląd.</p>
-  <p class="muted">Testy same tworzą potrzebne dane (hulajnogi „NEG-…”, polisy, płatności, zlecenia z losowymi numerami), więc pojawią się one w tabelach.
-     Testy, które opłacają płatność, zostawiają też wiadomość w kolejce floty.</p>
-  <p><button id="neg-all">▶ Uruchom wszystkie</button><span id="neg-sum"></span></p>
-  <table id="neg-table"><thead><tr><th>test</th><th>oczekiwane</th><th>wynik</th><th></th></tr></thead><tbody id="t-neg"></tbody></table>
-  <div class="box">
-    <b>Test ręczny: zależność nie działa (503)</b>
-    <p>Tego nie da się kliknąć, bo trzeba wyłączyć kontener. W katalogu lab6 wpisz poniższe polecenie, a potem utwórz polisę albo zlecenie dla istniejącej hulajnogi.
-       Insurance i Maintenance nie dostaną odpowiedzi od floty i zwrócą 503 „Scooter Service is unavailable”. Po teście włącz flotę z powrotem (<b>start</b> zamiast <b>stop</b>).</p>
-    <code>docker compose stop scooter-service</code>
+<!-- =============================================================== OBSŁUGA -->
+<section id="view-staff" hidden>
+  <div class="card">
+    <h2>Przeglądy po zwrocie</h2>
+    <p class="muted small">Zlecenia powstają same, gdy klient zwróci hulajnogę (zdarzenie ScooterReturned). Wynik przeglądu decyduje o kaucji klienta.</p>
+    <div class="tbl"><table><thead><tr><th>#</th><th>hulajnoga</th><th>opis</th><th>status</th><th>wynik</th><th>akcje</th></tr></thead><tbody id="s-inspections"></tbody></table></div>
+  </div>
+  <div class="card">
+    <h2>Serwis i naprawy</h2>
+    <p class="muted small">Serwis powstaje sam po przeglądzie, gdy hulajnoga jest uszkodzona albo osiągnęła limit wypożyczeń od ostatniego serwisu.</p>
+    <div class="tbl"><table><thead><tr><th>#</th><th>typ</th><th>hulajnoga</th><th>opis</th><th>status</th><th>akcje</th></tr></thead><tbody id="s-services"></tbody></table></div>
+    <form id="s-job-form" class="row" style="margin-top:10px">
+      <label class="f">Hulajnoga (id)<input class="n" id="s-job-scooter"></label>
+      <label class="f">Typ<select id="s-job-type"><option value="repair">naprawa</option><option value="service">serwis</option></select></label>
+      <label class="f">Opis<input id="s-job-desc" value="Wymiana klocków hamulcowych"></label>
+      <button>Dodaj zlecenie</button>
+    </form>
+  </div>
+  <div class="card">
+    <h2>Flota</h2>
+    <div class="tbl"><table><thead><tr><th>id</th><th>nr seryjny</th><th>nazwa / model</th><th>kat.</th><th>status</th><th>do serwisu</th></tr></thead><tbody id="s-fleet"></tbody></table></div>
+    <form id="s-scooter-form" class="row" style="margin-top:10px">
+      <label class="f">id<input class="n" id="s-id"></label>
+      <label class="f">Nr seryjny<input id="s-serial" placeholder="SEG-2024-0001"></label>
+      <label class="f">Nazwa<input id="s-name" value="Hulajnoga"></label>
+      <label class="f">Model<input id="s-model" value="Segway Ninebot Max"></label>
+      <label class="f">Kategoria<select id="s-cat"><option>S</option><option selected>A</option><option>B</option><option>C</option></select></label>
+      <button>Dodaj hulajnogę</button>
+    </form>
+  </div>
+  <div class="card">
+    <h2>Kaucje klientów</h2>
+    <div class="tbl"><table><thead><tr><th>#</th><th>osoba</th><th>hulajnoga</th><th>polisa</th><th>wypożyczenie</th><th>składka</th><th>kaucja</th><th>status kaucji</th></tr></thead><tbody id="s-deposits"></tbody></table></div>
+  </div>
+  <div class="card">
+    <h2>Katalog polis</h2>
+    <div class="tbl"><table><thead><tr><th>#</th><th>polisa</th><th>warunki</th><th>stawka</th><th>kaucja S/A/B/C</th><th>kategorie</th><th>status</th></tr></thead><tbody id="s-policies"></tbody></table></div>
   </div>
 </section>
 
-<datalist id="scooterIds"></datalist>
+<!-- ======================================================= PANEL TECHNICZNY -->
+<section id="view-tech" hidden>
+  <div class="card">
+    <div class="row" style="justify-content:space-between">
+      <div id="infra"></div>
+      <label class="small"><input type="checkbox" id="auto" checked> odświeżaj co 5 s</label>
+    </div>
+    <p class="muted small" style="margin:8px 0 0">Konsumenci zdarzeń działają w tle, więc kolejki zwykle są puste. Zepsute zdarzenia trafiają do pawoom.dead-letter.
+      Stan Eureki odświeża się z opóźnieniem do ok. 30 s.</p>
+  </div>
+  <div class="subnav" id="subnav"></div>
 
-<h3>Wynik ostatniej akcji</h3>
-<pre id="detail">(tu pojawi się odpowiedź; kliknięcie wiersza w logu pokazuje jego pełną treść)</pre>
+  <div class="card" id="tech-events">
+    <h2>Zdarzenia (ręczne odebranie)</h2>
+    <p class="muted small">Do diagnostyki: pobiera wiadomości, które czekają w kolejce (np. gdy konsument w tle nie działał).</p>
+    <p class="row">
+      <button data-consume="/api/scooters/payment-events/consume">Scooter: PaymentCompleted</button>
+      <button data-consume="/api/insurances/payment-events/consume">Insurance: PaymentCompleted</button>
+      <button data-consume="/api/insurances/inspection-events/consume">Insurance: InspectionCompleted</button>
+      <button data-consume="/api/jobs/scooter-events/consume">Maintenance: ScooterReturned</button>
+    </p>
+    <form id="t-summary" class="row">
+      <label class="f">Statystyki płatności hulajnogi (id)<input class="n" id="t-summary-id"></label>
+      <button>Pokaż (X-Cache MISS → HIT)</button>
+    </form>
+    <form id="t-raw" class="row" style="margin-top:10px">
+      <label class="f">Metoda<select id="t-method"><option>GET</option><option>POST</option></select></label>
+      <label class="f" style="flex:1;min-width:220px">Ścieżka<input id="t-path" value="/api/payments/pricing"></label>
+      <label class="f" style="flex:2;min-width:220px">Ciało JSON (opcjonalnie)<input id="t-body"></label>
+      <button>Wyślij</button>
+    </form>
+  </div>
 
-<h3>Log zapytań <button id="btn-clear">wyczyść</button></h3>
-<div class="scroll">
-<table id="logtbl">
-  <thead><tr><th>czas</th><th>metoda</th><th>ścieżka</th><th>status</th><th>X-Cache</th><th>X-Gateway</th><th>ms</th><th>odpowiedź</th></tr></thead>
-  <tbody id="log"></tbody>
-</table>
-</div>
+  <div class="card" id="tech-neg" hidden>
+    <h2>Testy negatywne</h2>
+    <p class="muted small">Każdy test celowo robi coś źle i sprawdza, czy system odmówi właściwym kodem HTTP. ✔ = system zachował się poprawnie.
+      Kliknięcie wyniku pokazuje pełne zapytanie i odpowiedź. Testy same tworzą potrzebne dane (hulajnogi NEG-…).</p>
+    <p><button id="neg-all">▶ Uruchom wszystkie</button> <b id="neg-sum"></b></p>
+    <div class="tbl"><table id="neg-table"><thead><tr><th>test</th><th>oczekiwane</th><th>wynik</th><th></th></tr></thead><tbody id="t-neg"></tbody></table></div>
+    <p class="muted small">Test ręczny 503: <code>docker compose stop scooter-service</code>, potem spróbuj utworzyć płatność albo ubezpieczenie; na koniec <code>docker compose start scooter-service</code>.</p>
+  </div>
+
+  <div class="card">
+    <h3 style="margin-top:0">Wynik ostatniej akcji</h3>
+    <pre id="detail">(tu pojawi się odpowiedź; kliknięcie wiersza w logu pokazuje jego pełną treść)</pre>
+    <h3>Log zapytań <button id="btn-clear">wyczyść</button></h3>
+    <div class="scroll"><table id="logtbl">
+      <thead><tr><th>czas</th><th>metoda</th><th>ścieżka</th><th>status</th><th>X-Cache</th><th>X-Gateway</th><th>ms</th><th>odpowiedź</th></tr></thead>
+      <tbody id="log"></tbody>
+    </table></div>
+  </div>
+</section>
 
 </main>
 
 <script>
 'use strict';
 
-const SERVICES = ['SCOOTER-SERVICE', 'PAYMENT-SERVICE', 'INSURANCE-SERVICE', 'MAINTENANCE-SERVICE'];
-const QUEUES = ['scooter.payment-events', 'insurance.payment-events'];
-const TABS = [['demo', 'Scenariusz krok po kroku'], ['scooters', 'Hulajnogi'], ['payments', 'Płatności'], ['insurances', 'Ubezpieczenia'], ['jobs', 'Serwis'], ['events', 'Zdarzenia'], ['neg', 'Testy negatywne']];
-let activeTab = 'scooters';
-let logRows = [];
-let negTrace = null;   // podczas testu negatywnego: lista wszystkich wykonanych zapytań
+const SERVICES = ['SCOOTER-SERVICE', 'PAYMENT-SERVICE', 'INSURANCE-SERVICE', 'MAINTENANCE-SERVICE', 'POLICY-SERVICE'];
+const QUEUES = ['scooter.payment-events', 'insurance.payment-events', 'insurance.inspection-events', 'maintenance.scooter-events', 'pawoom.dead-letter'];
+const VIEWS = [['client', 'Klient'], ['staff', 'Obsługa'], ['tech', 'Panel techniczny']];
+const SUBTABS = [['events', 'Zdarzenia i API'], ['neg', 'Testy negatywne']];
+const STATUS_PL = { available: 'dostępna', rented: 'wypożyczona', inspection: 'czeka na przegląd', maintenance: 'w serwisie' };
+const STATUS_PILL = { available: 'p-ok', rented: 'p-info', inspection: 'p-warn', maintenance: 'p-err' };
+const JOB_PL = { pending: 'oczekuje', in_progress: 'w trakcie', completed: 'zakończone' };
+const JOB_TYPE_PL = { inspection: 'przegląd', service: 'serwis', repair: 'naprawa' };
+const DEPOSIT = {
+  awaiting_payment: ['czeka na płatność', 'p-mute'], held: ['zablokowana', 'p-info'],
+  returned: ['zwrócona', 'p-ok'], retained: ['zatrzymana', 'p-err'], cancelled: ['anulowana', 'p-mute']
+};
+const SERVICE_INTERVAL = 3;   // SERVICE_INTERVAL_RENTALS w compose.yaml
+const STORAGE_KEY = 'lab7-rentals';
+
+let view = 'client', subtab = 'events', logRows = [], negTrace = null;
+let pricing = {}, chosen = { scooter: null, policy: null };
 
 const $ = id => document.getElementById(id);
 const rid = () => 100000000 + Math.floor(Math.random() * 900000000);
+const zl = v => (Math.round(v * 100) / 100).toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' zł';
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 function el(tag, text, cls) {
   const e = document.createElement(tag);
@@ -197,32 +256,29 @@ function el(tag, text, cls) {
   if (cls) e.className = cls;
   return e;
 }
-function pretty(text) {
-  try { return JSON.stringify(JSON.parse(text), null, 2); } catch (e) { return text; }
-}
-function clock() { return new Date().toLocaleTimeString('pl-PL'); }
+function pill(text, cls) { return el('span', text, 'pill ' + cls); }
+function cat(c) { return el('span', c, 'cat cat-' + c); }
+function pretty(text) { try { return JSON.stringify(JSON.parse(text), null, 2); } catch (e) { return text; } }
 function cut(text, n) { return text.length > n ? text.slice(0, n) + '…' : text; }
+function detailOf(r) { return r.data && typeof r.data.detail === 'string' ? r.data.detail : cut(r.text, 140); }
 
-// ---------- zapytania i log ----------
+// ------------------------------------------------------------- zapytania i log
 
 async function call(method, path, body, silent) {
   const opt = { method: method, headers: {} };
   if (body !== undefined) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
   const t0 = performance.now();
   let res = null, text = '';
-  try { res = await fetch(path, opt); text = await res.text(); }
-  catch (e) { text = 'Błąd sieci: ' + e; }
-  const ms = Math.round(performance.now() - t0);
+  try { res = await fetch(path, opt); text = await res.text(); } catch (e) { text = 'Błąd sieci: ' + e; }
   const out = {
-    ok: !!res && res.ok, status: res ? res.status : 0, text: text, data: null, ms: ms,
-    cache: res ? (res.headers.get('X-Cache') || '') : '',
-    gw: res ? (res.headers.get('X-Gateway') || '') : ''
+    ok: !!res && res.ok, status: res ? res.status : 0, text: text, data: null, ms: Math.round(performance.now() - t0),
+    cache: res ? (res.headers.get('X-Cache') || '') : '', gw: res ? (res.headers.get('X-Gateway') || '') : '',
+    req: { method: method, path: path, body: body }
   };
-  try { out.data = JSON.parse(text); } catch (e) { /* odpowiedź nie jest JSON-em */ }
-  out.req = { method: method, path: path, body: body };
+  try { out.data = JSON.parse(text); } catch (e) { /* nie JSON */ }
   if (negTrace && !silent) negTrace.push(out);
   if (!silent) {
-    logRows.unshift({ t: clock(), method: method, path: path, status: out.status, cache: out.cache, gw: out.gw, ms: ms, text: text });
+    logRows.unshift({ t: new Date().toLocaleTimeString('pl-PL'), method, path, status: out.status, cache: out.cache, gw: out.gw, ms: out.ms, text });
     if (logRows.length > 300) logRows.pop();
     renderLog();
   }
@@ -234,157 +290,287 @@ function renderLog() {
   tb.replaceChildren();
   for (const r of logRows) {
     const tr = el('tr');
-    tr.append(el('td', r.t), el('td', r.method), el('td', r.path),
-      el('td', r.status || 'ERR', r.status >= 200 && r.status < 300 ? 'ok' : 'err'),
-      el('td', r.cache), el('td', r.gw), el('td', r.ms), el('td', cut(r.text, 120), 'mono'));
+    tr.append(el('td', r.t), el('td', r.method), el('td', r.path), el('td', r.status || 'ERR', r.status >= 200 && r.status < 300 ? 'ok' : 'err'),
+      el('td', r.cache), el('td', r.gw), el('td', r.ms), el('td', cut(r.text, 110), 'mono'));
     tr.onclick = () => { $('detail').textContent = r.method + ' ' + r.path + ' -> ' + r.status + '\n' + pretty(r.text); };
     tb.append(tr);
   }
 }
 
-function flashText(text, ok) {
-  const f = $('flash');
-  f.textContent = text;
-  f.className = ok ? 'ok' : 'err';
-}
-function flash(label, r) { flashText(label + ' -> ' + r.status + ' ' + cut(r.text, 160), r.ok); }
-function showDetail(label, r) { $('detail').textContent = label + ' -> ' + r.status + '\n' + pretty(r.text); }
+function flashText(text, ok) { const f = $('flash'); f.textContent = text; f.className = ok ? 'ok' : 'err'; }
+function flash(label, r) { flashText(label + ': ' + (r.ok ? 'OK' : r.status + ' ' + detailOf(r)), r.ok); }
 
-// Akcja użytkownika: wywołaj, pokaż wynik, odśwież listę i pasek stanu.
-async function act(label, method, path, body, after) {
+async function act(label, method, path, body) {
   const r = await call(method, path, body);
   flash(label, r);
-  showDetail(label, r);
-  if (after) await after();
-  loadInfra();
+  $('detail').textContent = label + ' -> ' + r.status + '\n' + pretty(r.text);
+  refresh();
   return r;
 }
 
-// ---------- tabele ----------
+// ------------------------------------------------------------- widok klienta
 
-function fillTable(tbodyId, rows, cols, actions) {
-  const tb = $(tbodyId);
-  tb.replaceChildren();
-  if (!rows.length) {
-    const tr = el('tr'), td = el('td', '(pusto)', 'muted');
-    td.colSpan = cols.length + (actions ? 1 : 0);
-    tr.append(td); tb.append(tr);
-    return;
+function loadRentals() { try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); } catch (e) { return []; } }
+function saveRentals(list) { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(list)); } catch (e) { /* bez pamięci przeglądarki */ } }
+
+async function loadPricing() {
+  const r = await call('GET', '/api/payments/pricing', undefined, true);
+  if (!r.ok) { $('c-pricing').textContent = 'Cennik niedostępny (' + r.status + ')'; return; }
+  pricing = {};
+  for (const x of r.data.rates) pricing[x.category] = x.daily_rate;
+  $('c-pricing').textContent = 'Cennik za dzień: ' + r.data.rates.map(x => x.category + ' ' + zl(x.daily_rate)).join(' · ');
+}
+
+async function loadClientScooters() {
+  const f = $('c-filter').value;
+  const r = await call('GET', '/api/scooters?status=available' + (f ? '&category=' + f : ''), undefined, true);
+  const box = $('c-scooters');
+  box.replaceChildren();
+  if (!r.ok) { box.append(el('p', 'Nie udało się pobrać hulajnóg (' + r.status + ' ' + detailOf(r) + ').', 'err')); return; }
+  if (!r.data.length) { box.append(el('p', 'Brak dostępnych hulajnóg. Dodaj je w zakładce Obsługa.', 'muted')); }
+  if (chosen.scooter && !r.data.some(s => s.id === chosen.scooter.id)) chooseScooter(null);
+  for (const s of r.data) {
+    const b = el('button', null, 'pick' + (chosen.scooter && chosen.scooter.id === s.id ? ' sel' : ''));
+    const t = el('div', null, 't'); t.append(el('span', s.name), cat(s.category));
+    b.append(t, el('div', s.model, 'small'), el('div', 'SN ' + s.serial_number, 'muted small mono'),
+      el('div', pricing[s.category] ? zl(pricing[s.category]) + ' / dzień' : '', 'small'));
+    b.onclick = () => chooseScooter(s);
+    box.append(b);
   }
-  for (const row of rows) {
-    const tr = el('tr');
-    for (const c of cols) tr.append(el('td', row[c]));
-    if (actions) {
-      const td = el('td');
-      for (const a of actions(row)) { const b = el('button', a[0]); b.onclick = a[1]; td.append(b); }
-      tr.append(td);
+}
+
+function chooseScooter(s) {
+  chosen.scooter = s;
+  chosen.policy = null;
+  for (const id of ['c-step2', 'c-step3', 'c-step4']) $(id).hidden = !s;
+  $('c-progress').replaceChildren();
+  if (s) { loadClientScooters(); loadClientPolicies(); updateSummary(); }
+}
+
+function rentalDays() { const d = Number($('c-days').value); return Number.isInteger(d) && d >= 1 && d <= 30 ? d : null; }
+function rentalPrice() { const d = rentalDays(); return chosen.scooter && d ? d * (pricing[chosen.scooter.category] || 0) : null; }
+
+async function loadClientPolicies() {
+  const box = $('c-policies');
+  box.replaceChildren();
+  const r = await call('GET', '/api/policies?active=true&category=' + chosen.scooter.category, undefined, true);
+  if (!r.ok) { box.append(el('p', 'Katalog polis niedostępny (' + r.status + ').', 'err')); return; }
+  if (!r.data.length) box.append(el('p', 'Brak polis dla tej kategorii.', 'muted'));
+  const price = rentalPrice() || 0;
+  for (const p of r.data) {
+    const b = el('button', null, 'pick' + (chosen.policy && chosen.policy.id === p.id ? ' sel' : ''));
+    const t = el('div', null, 't'); t.append(el('span', p.name), el('span', p.rate_percent + '%', 'small'));
+    b.append(t, el('div', p.provider, 'muted small'), el('div', p.conditions, 'small'),
+      el('div', 'Składka ok. ' + zl(price * p.rate_percent / 100) + ' · kaucja ' + zl(p.deposits[chosen.scooter.category]), 'small'),
+      el('div', 'Limit odszkodowania ' + zl(p.max_coverage_pln), 'muted small'));
+    b.onclick = () => { chosen.policy = p; loadClientPolicies(); updateSummary(); };
+    box.append(b);
+  }
+}
+
+function updateSummary() {
+  const price = rentalPrice();
+  $('c-rental-price').textContent = price === null ? 'podaj 1–30 dni' : zl(price);
+  const box = $('c-summary');
+  box.replaceChildren();
+  if (price === null) return;
+  const lines = [['Wypożyczenie (' + rentalDays() + ' dni × ' + zl(pricing[chosen.scooter.category]) + ')', price]];
+  if (chosen.policy) {
+    const premium = Math.round(price * chosen.policy.rate_percent) / 100;
+    lines.push(['Składka „' + chosen.policy.name + '” (' + chosen.policy.rate_percent + '%)', premium]);
+    lines.push(['Kaucja zwrotna', chosen.policy.deposits[chosen.scooter.category]]);
+  }
+  let total = 0;
+  for (const [label, v] of lines) { total += v; box.append(el('span', label), el('span', zl(v))); }
+  box.append(el('span', 'Razem', 'tot'), el('span', zl(total), 'tot'));
+  $('c-pay').disabled = !chosen.policy;
+  $('c-pay').title = chosen.policy ? '' : 'Najpierw wybierz ubezpieczenie';
+}
+
+function progress(text, state) {
+  const li = el('li', (state === 'ok' ? '✔ ' : state === 'err' ? '✘ ' : '… ') + text, state === 'ok' ? 'ok' : state === 'err' ? 'err' : 'muted');
+  $('c-progress').append(li);
+  return li;
+}
+
+async function payAndRide() {
+  const s = chosen.scooter, p = chosen.policy, days = rentalDays();
+  if (!s || !p || !days) return;
+  if (!$('c-form').reportValidity()) return;
+  $('c-pay').disabled = true;
+  $('c-progress').replaceChildren();
+  const pid = rid(), iid = rid();
+  const steps = [
+    ['Wycena wypożyczenia', 'POST', '/api/payments', { id: pid, scooter_id: s.id, rental_days: days }],
+    ['Ubezpieczenie i kaucja', 'POST', '/api/insurances', {
+      id: iid, payment_id: pid, policy_id: p.id,
+      insured: { first_name: $('c-first').value.trim(), last_name: $('c-last').value.trim(), email: $('c-email').value.trim(), phone: $('c-phone').value.trim() }
+    }],
+    ['Płatność', 'POST', '/api/payments/' + pid + '/pay'],
+    ['Odblokowanie hulajnogi', 'POST', '/api/scooters/' + s.id + '/rent']
+  ];
+  for (const [label, method, path, body] of steps) {
+    const li = progress(label, 'busy');
+    const r = await call(method, path, body);
+    li.remove();
+    if (!r.ok) {
+      progress(label + ': ' + r.status + ' ' + detailOf(r), 'err');
+      flashText('Nie udało się wypożyczyć: ' + detailOf(r), false);
+      $('c-pay').disabled = false;
+      return;
     }
-    tb.append(tr);
+    progress(label, 'ok');
+  }
+  const list = loadRentals();
+  list.unshift({ sid: s.id, pid: pid, iid: iid, name: s.name, serial: s.serial_number, category: s.category, days: days, at: new Date().toISOString() });
+  saveRentals(list);
+  flashText('Miłej jazdy! Hulajnoga ' + s.name + ' jest odblokowana.', true);
+  chooseScooter(null);
+  refresh();
+}
+
+async function renderRentals() {
+  const list = loadRentals(), box = $('c-rentals');
+  if (!list.length) { box.replaceChildren(el('p', 'Brak wypożyczeń w tej przeglądarce.', 'muted')); return; }
+  const cards = [];
+  for (const rental of list.slice(0, 8)) {
+    const [ins, sc] = await Promise.all([
+      call('GET', '/api/insurances/' + rental.iid, undefined, true),
+      call('GET', '/api/scooters/' + rental.sid, undefined, true)
+    ]);
+    const card = el('div', null, 'card rental');
+    const head = el('div', null, 'row');
+    head.style.justifyContent = 'space-between';
+    const title = el('div'); title.append(el('b', rental.name + ' '), cat(rental.category), el('span', '  SN ' + rental.serial + ' · ' + rental.days + ' dni', 'muted small mono'));
+    head.append(title);
+    const i = ins.ok ? ins.data : null, scooter = sc.ok ? sc.data : null;
+    const dep = i ? i.deposit_status : null;
+    let phase;
+    if (!i) phase = pill('dane ubezpieczenia niedostępne (' + ins.status + ')', 'p-err');
+    else if (dep === 'returned') phase = pill('zakończone · kaucja zwrócona', 'p-ok');
+    else if (dep === 'retained') phase = pill('zakończone · kaucja zatrzymana (uszkodzenia)', 'p-err');
+    else if (dep === 'held' && scooter && scooter.status === 'rented') phase = pill('jazda trwa', 'p-info');
+    else if (dep === 'held') phase = pill('zwrócona · czeka na przegląd', 'p-warn');
+    else phase = pill(DEPOSIT[dep] ? DEPOSIT[dep][0] : dep, 'p-mute');
+    head.append(phase);
+    card.append(head);
+    if (i) {
+      const s = el('div', null, 'small');
+      s.append(el('span', 'Polisa ' + i.policy_name + ' · wypożyczenie ' + zl(i.rental_amount) + ' · składka ' + zl(i.premium) + ' · kaucja ' + zl(i.deposit_amount) + ' '),
+        pill(DEPOSIT[dep][0], DEPOSIT[dep][1]));
+      card.append(s);
+      if (dep === 'retained') card.append(el('p', 'Przegląd #' + i.inspection_job_id + ' wykazał uszkodzenia, więc kaucja pokrywa naprawę.', 'small err'));
+    }
+    if (dep === 'held' && scooter && scooter.status === 'rented') {
+      const b = el('button', 'Zwróć hulajnogę', 'primary');
+      b.style.marginTop = '8px';
+      b.onclick = async () => { b.disabled = true; await act('Zwrot hulajnogi ' + rental.name, 'POST', '/api/scooters/' + rental.sid + '/return'); };
+      card.append(b);
+    }
+    cards.push(card);
+  }
+  const clear = el('button', 'Wyczyść historię w tej przeglądarce');
+  clear.onclick = () => { saveRentals([]); renderRentals(); };
+  box.replaceChildren(...cards, clear);
+}
+
+// ------------------------------------------------------------- widok obsługi
+
+function emptyRow(tb, cols, text) { const tr = el('tr'), td = el('td', text || '(pusto)', 'muted'); td.colSpan = cols; tr.append(td); tb.append(tr); }
+function btn(label, handler, cls) { const b = el('button', label, cls); b.onclick = handler; return b; }
+
+async function loadStaff() {
+  const [jobs, fleet, ins, pol] = await Promise.all([
+    call('GET', '/api/jobs', undefined, true), call('GET', '/api/scooters', undefined, true),
+    call('GET', '/api/insurances', undefined, true), call('GET', '/api/policies', undefined, true)
+  ]);
+  const order = { in_progress: 0, pending: 1, completed: 2 };
+  const sorted = jobs.ok ? jobs.data.slice().sort((a, b) => order[a.status] - order[b.status] || b.id - a.id) : [];
+
+  const ti = $('s-inspections'); ti.replaceChildren();
+  const inspections = sorted.filter(j => j.type === 'inspection');
+  if (!jobs.ok) emptyRow(ti, 6, 'Maintenance niedostępny (' + jobs.status + ')');
+  else if (!inspections.length) emptyRow(ti, 6, 'Brak przeglądów.');
+  for (const j of inspections) {
+    const tr = el('tr'), actions = el('td');
+    if (j.status === 'pending') actions.append(btn('Rozpocznij', () => act('Przegląd #' + j.id, 'POST', '/api/jobs/' + j.id + '/start')));
+    if (j.status === 'in_progress') actions.append(
+      btn('Sprawna', () => act('Przegląd #' + j.id + ': sprawna', 'POST', '/api/jobs/' + j.id + '/complete', { result: 'ok' })),
+      btn('Uszkodzona', () => act('Przegląd #' + j.id + ': uszkodzona', 'POST', '/api/jobs/' + j.id + '/complete', { result: 'damaged' }), 'danger'));
+    const res = j.result ? pill(j.result === 'ok' ? 'sprawna' : 'uszkodzona', j.result === 'ok' ? 'p-ok' : 'p-err') : el('span', '–', 'muted');
+    const resTd = el('td'); resTd.append(res);
+    if (j.scooter_status_after) resTd.append(el('div', '→ ' + (STATUS_PL[j.scooter_status_after] || j.scooter_status_after), 'muted small'));
+    const st = el('td'); st.append(pill(JOB_PL[j.status], j.status === 'completed' ? 'p-ok' : j.status === 'in_progress' ? 'p-info' : 'p-warn'));
+    tr.append(el('td', j.id), el('td', j.scooter_id), el('td', j.description), st, resTd, actions);
+    ti.append(tr);
+  }
+
+  const ts = $('s-services'); ts.replaceChildren();
+  const services = sorted.filter(j => j.type !== 'inspection');
+  if (jobs.ok && !services.length) emptyRow(ts, 6, 'Brak zleceń serwisowych.');
+  for (const j of services) {
+    const tr = el('tr'), actions = el('td');
+    if (j.status === 'pending') actions.append(btn('Rozpocznij', () => act('Zlecenie #' + j.id, 'POST', '/api/jobs/' + j.id + '/start')));
+    if (j.status === 'in_progress') actions.append(btn('Zakończ serwis', () => act('Zlecenie #' + j.id + ' zakończone', 'POST', '/api/jobs/' + j.id + '/complete')));
+    const st = el('td'); st.append(pill(JOB_PL[j.status], j.status === 'completed' ? 'p-ok' : j.status === 'in_progress' ? 'p-info' : 'p-warn'));
+    tr.append(el('td', j.id), el('td', JOB_TYPE_PL[j.type]), el('td', j.scooter_id), el('td', j.description), st, actions);
+    ts.append(tr);
+  }
+
+  const tf = $('s-fleet'); tf.replaceChildren();
+  if (!fleet.ok) emptyRow(tf, 6, 'Flota niedostępna (' + fleet.status + ')');
+  else if (!fleet.data.length) emptyRow(tf, 6, 'Brak hulajnóg. Dodaj pierwszą poniżej.');
+  else for (const s of fleet.data) {
+    const tr = el('tr'), c = el('td'), st = el('td'), sv = el('td');
+    c.append(cat(s.category));
+    st.append(pill(STATUS_PL[s.status] || s.status, STATUS_PILL[s.status] || 'p-mute'));
+    const bar = el('span', null, 'bar' + (s.rentals_since_service >= SERVICE_INTERVAL ? ' full' : ''));
+    const fill = el('i'); fill.style.width = Math.min(100, 100 * s.rentals_since_service / SERVICE_INTERVAL) + '%'; bar.append(fill);
+    sv.append(bar, el('span', s.rentals_since_service + '/' + SERVICE_INTERVAL, 'small'));
+    tr.append(el('td', s.id), el('td', s.serial_number, 'mono'), el('td', s.name + ' · ' + s.model), c, st, sv);
+    tf.append(tr);
+  }
+
+  const td = $('s-deposits'); td.replaceChildren();
+  if (!ins.ok) emptyRow(td, 8, 'Insurance niedostępny (' + ins.status + ')');
+  else if (!ins.data.length) emptyRow(td, 8, 'Brak ubezpieczeń.');
+  else for (const i of ins.data.slice().reverse()) {
+    const tr = el('tr'), st = el('td'), d = DEPOSIT[i.deposit_status] || [i.deposit_status, 'p-mute'];
+    st.append(pill(d[0], d[1]));
+    const who = el('td'); who.append(el('div', i.insured.first_name + ' ' + i.insured.last_name), el('div', i.insured.email + ' · ' + i.insured.phone, 'muted small'));
+    tr.append(el('td', i.id), who, el('td', i.scooter_id + ' (' + i.category + ')'), el('td', i.policy_name),
+      el('td', zl(i.rental_amount)), el('td', zl(i.premium)), el('td', zl(i.deposit_amount)), st);
+    td.append(tr);
+  }
+
+  const tp = $('s-policies'); tp.replaceChildren();
+  if (!pol.ok) emptyRow(tp, 7, 'Policy Service niedostępny (' + pol.status + ')');
+  else for (const p of pol.data) {
+    const tr = el('tr'), st = el('td'), cats = el('td');
+    st.append(pill(p.active ? 'aktywna' : 'wycofana', p.active ? 'p-ok' : 'p-mute'));
+    if (p.active) st.append(btn('Wycofaj', () => act('Wycofanie polisy ' + p.name, 'POST', '/api/policies/' + p.id + '/deactivate')));
+    for (const c of p.covered_categories) { cats.append(cat(c), document.createTextNode(' ')); }
+    const name = el('td'); name.append(el('b', p.name), el('div', p.provider, 'muted small'));
+    tr.append(el('td', p.id), name, el('td', p.conditions, 'small'), el('td', p.rate_percent + '%'),
+      el('td', [p.deposits.S, p.deposits.A, p.deposits.B, p.deposits.C].join(' / ') + ' zł', 'small'), cats, st);
+    tp.append(tr);
   }
 }
 
-async function loadScooters(silent) {
-  const r = await call('GET', '/api/scooters', undefined, silent === true);
-  if (!r.ok) { if (silent !== true) flash('Lista hulajnóg', r); return; }
-  fillTable('t-scooters', r.data, ['id', 'name', 'model', 'status'], s => [
-    ['Wypożycz', () => act('Wypożycz ' + s.id, 'POST', '/api/scooters/' + s.id + '/rent', undefined, loadScooters)],
-    ['Zwróć', () => act('Zwróć ' + s.id, 'POST', '/api/scooters/' + s.id + '/return', undefined, loadScooters)],
-    ['Szczegóły', () => scooterDetails(s.id)]
-  ]);
-  const dl = $('scooterIds');
-  dl.replaceChildren();
-  for (const s of r.data) { const o = el('option'); o.value = s.id; o.label = s.name; dl.append(o); }
-}
+// ------------------------------------------------------------- panel techniczny
 
-async function scooterDetails(id) {
-  const a = await call('GET', '/api/scooters/' + id);
-  const b = await call('GET', '/api/scooters/' + id + '/payment-summary');
-  flash('Szczegóły hulajnogi ' + id, a);
-  $('detail').textContent =
-    'GET /api/scooters/' + id + ' -> ' + a.status + '   (X-Cache: ' + a.cache + ')\n' + pretty(a.text) +
-    '\n\nGET /api/scooters/' + id + '/payment-summary -> ' + b.status + '   (X-Cache: ' + b.cache + ')\n' + pretty(b.text);
-}
-
-async function loadPayments(silent) {
-  const r = await call('GET', '/api/payments', undefined, silent === true);
-  if (!r.ok) { if (silent !== true) flash('Lista płatności', r); return; }
-  fillTable('t-payments', r.data, ['id', 'scooter_id', 'amount', 'status'], p => [
-    ['Opłać', () => act('Opłać płatność ' + p.id, 'POST', '/api/payments/' + p.id + '/pay', undefined, loadPayments)],
-    ['Szczegóły', () => act('Szczegóły płatności ' + p.id, 'GET', '/api/payments/' + p.id + '/details')]
-  ]);
-}
-
-async function loadInsurances(silent) {
-  const r = await call('GET', '/api/insurances', undefined, silent === true);
-  if (!r.ok) { if (silent !== true) flash('Lista polis', r); return; }
-  fillTable('t-insurances', r.data, ['id', 'scooter_id', 'rate_percent', 'status'], i => [
-    ['Anuluj', () => act('Anuluj polisę ' + i.id, 'POST', '/api/insurances/' + i.id + '/cancel', undefined, loadInsurances)],
-    ['Szczegóły', () => act('Szczegóły polisy ' + i.id, 'GET', '/api/insurances/' + i.id + '/details')]
-  ]);
-}
-
-async function loadCoverage(silent) {
-  const r = await call('GET', '/api/coverage', undefined, silent === true);
-  if (r.ok) fillTable('t-coverage', r.data, ['payment_id', 'insurance_id', 'scooter_id', 'rate_percent', 'premium', 'payments_covered']);
-}
-
-async function loadJobs(silent) {
-  const r = await call('GET', '/api/jobs', undefined, silent === true);
-  if (!r.ok) { if (silent !== true) flash('Lista zleceń', r); return; }
-  fillTable('t-jobs', r.data, ['id', 'scooter_id', 'description', 'status'], j => [
-    ['Start', () => act('Rozpocznij zlecenie ' + j.id, 'POST', '/api/jobs/' + j.id + '/start', undefined, loadJobs)],
-    ['Zakończ', () => act('Zakończ zlecenie ' + j.id, 'POST', '/api/jobs/' + j.id + '/complete', undefined, loadJobs)],
-    ['Szczegóły', () => act('Szczegóły zlecenia ' + j.id, 'GET', '/api/jobs/' + j.id + '/details')]
-  ]);
-}
-
-function refreshTab(name, silent) {
-  if (name === 'scooters') return loadScooters(silent);
-  if (name === 'payments') return loadPayments(silent);
-  if (name === 'insurances') return Promise.all([loadInsurances(silent), loadCoverage(silent)]);
-  if (name === 'jobs') return loadJobs(silent);
-  return Promise.resolve();
-}
-
-function showTab(name) {
-  activeTab = name;
-  for (const t of TABS) {
-    $('tab-' + t[0]).hidden = t[0] !== name;
-    $('nav-' + t[0]).className = t[0] === name ? 'on' : '';
-  }
-  refreshTab(name, false);
-}
-
-// ---------- pasek stanu: bramka, Eureka, RabbitMQ ----------
-
-function setBadge(key, text, state) {
-  const b = $('bd-' + key);
-  b.textContent = text;
-  b.className = 'badge ' + state;
-  b.title = key;
-}
+function setBadge(key, text, state) { const b = $('bd-' + key); b.textContent = text; b.className = 'badge ' + state; }
 
 async function getJson(path) {
-  try {
-    const r = await fetch(path);
-    const t = await r.text();
-    let d = null;
-    try { d = JSON.parse(t); } catch (e) { /* nie JSON */ }
-    return { ok: r.ok, data: d };
-  } catch (e) { return { ok: false, data: null }; }
+  try { const r = await fetch(path); const t = await r.text(); let d = null; try { d = JSON.parse(t); } catch (e) { /* */ } return { ok: r.ok, data: d }; }
+  catch (e) { return { ok: false, data: null }; }
 }
 
 async function loadInfra() {
-  const res = await Promise.all([getJson('/infra/gateway'), getJson('/infra/eureka'), getJson('/infra/queues')]);
-  const g = res[0], e = res[1], q = res[2];
-
+  const [g, e, q] = await Promise.all([getJson('/infra/gateway'), getJson('/infra/eureka'), getJson('/infra/queues')]);
   setBadge('gw', 'Bramka', g.ok && g.data && g.data.status === 'ok' ? 'ok' : 'err');
-
-  let apps = [];
-  if (e.ok && e.data && e.data.applications && e.data.applications.application) {
-    apps = e.data.applications.application;
-    if (!Array.isArray(apps)) apps = [apps];
-  }
+  let apps = e.ok && e.data && e.data.applications ? e.data.applications.application || [] : [];
+  if (!Array.isArray(apps)) apps = [apps];
   for (const name of SERVICES) {
     const app = apps.find(a => a.name === name);
     let inst = app ? app.instance : [];
@@ -392,473 +578,254 @@ async function loadInfra() {
     const up = inst.filter(i => i.status === 'UP');
     const label = name.replace('-SERVICE', '');
     if (!up.length) { setBadge(name, label + ': brak w Eurece', 'err'); continue; }
-    const port = up[0].port && up[0].port['$'] ? up[0].port['$'] : '?';
-    setBadge(name, label + ' :' + port + (up.length > 1 ? ' x' + up.length : ''), 'ok');
+    setBadge(name, label + ' :' + (up[0].port && up[0].port['$'] ? up[0].port['$'] : '?'), 'ok');
   }
-
   const queues = q.ok && Array.isArray(q.data) ? q.data : null;
   for (const name of QUEUES) {
-    const label = name.split('.')[0] + ' kolejka';
-    if (!queues) { setBadge(name, label + ': RabbitMQ niedostępny', 'err'); continue; }
+    if (!queues) { setBadge(name, name + ': RabbitMQ niedostępny', 'err'); continue; }
     const x = queues.find(z => z.name === name);
-    if (!x) { setBadge(name, label + ': brak', 'err'); continue; }
-    const ready = x.messages_ready || 0, unacked = x.messages_unacknowledged || 0;
-    setBadge(name, label + ': ' + ready + (unacked ? ' (+' + unacked + ' niepotw.)' : ''), ready > 0 || unacked > 0 ? 'warn' : 'ok');
+    if (!x) { setBadge(name, name + ': brak', 'err'); continue; }
+    const ready = x.messages_ready || 0, unacked = x.messages_unacknowledged || 0, consumers = x.consumers || 0;
+    const dlq = name === 'pawoom.dead-letter';
+    const label = name + ': ' + ready + (unacked ? ' (+' + unacked + ')' : '') + (dlq ? '' : ' · konsumenci ' + consumers);
+    setBadge(name, label, (ready || unacked) ? (dlq ? 'err' : 'warn') : (dlq || consumers ? 'ok' : 'warn'));
   }
 }
 
-// ---------- formularze ----------
+// ------------------------------------------------------------- testy negatywne
 
-function intField(id, what) {
-  const v = Number($(id).value);
-  if (!Number.isInteger(v) || v <= 0) { flashText('Podaj poprawne ' + what + ' (liczba całkowita > 0)', false); return null; }
-  return v;
-}
-function numField(id, what) {
-  const v = Number($(id).value.replace(',', '.'));
-  if (!isFinite(v) || v <= 0) { flashText('Podaj poprawną ' + what + ' (liczba > 0)', false); return null; }
-  return v;
-}
-
-function wireForms() {
-  $('f-scooter').onsubmit = async e => {
-    e.preventDefault();
-    const id = intField('s-id', 'id'); if (id === null) return;
-    await act('Dodaj hulajnogę ' + id, 'POST', '/api/scooters', { id: id, name: $('s-name').value, model: $('s-model').value }, loadScooters);
-    $('s-id').value = rid();
-  };
-  $('f-payment').onsubmit = async e => {
-    e.preventDefault();
-    const id = intField('p-id', 'id'), sc = intField('p-scooter', 'scooter_id'), amount = numField('p-amount', 'kwotę');
-    if (id === null || sc === null || amount === null) return;
-    await act('Utwórz płatność ' + id, 'POST', '/api/payments', { id: id, scooter_id: sc, amount: amount }, loadPayments);
-    $('p-id').value = rid();
-  };
-  $('f-insurance').onsubmit = async e => {
-    e.preventDefault();
-    const id = intField('i-id', 'id'), sc = intField('i-scooter', 'scooter_id'), rate = numField('i-rate', 'składkę w %');
-    if (id === null || sc === null || rate === null) return;
-    await act('Utwórz polisę ' + id, 'POST', '/api/insurances', { id: id, scooter_id: sc, rate_percent: rate }, loadInsurances);
-    $('i-id').value = rid();
-  };
-  $('f-job').onsubmit = async e => {
-    e.preventDefault();
-    const id = intField('j-id', 'id'), sc = intField('j-scooter', 'scooter_id'); if (id === null || sc === null) return;
-    await act('Utwórz zlecenie ' + id, 'POST', '/api/jobs', { id: id, scooter_id: sc, description: $('j-desc').value }, loadJobs);
-    $('j-id').value = rid();
-  };
-  $('f-summary').onsubmit = async e => {
-    e.preventDefault();
-    const id = intField('e-scooter', 'id hulajnogi'); if (id === null) return;
-    const r = await call('GET', '/api/scooters/' + id + '/payment-summary');
-    flash('Statystyki płatności hulajnogi ' + id + ' (X-Cache: ' + r.cache + ')', r);
-    showDetail('GET payment-summary (X-Cache: ' + r.cache + ')', r);
-  };
-  $('b-consume-scooter').onclick = () => act('Odbierz zdarzenia (Scooter)', 'POST', '/api/scooters/payment-events/consume');
-  $('b-consume-ins').onclick = () => act('Odbierz zdarzenia (Insurance)', 'POST', '/api/insurances/payment-events/consume');
-  $('r-scooters').onclick = () => loadScooters(false);
-  $('r-payments').onclick = () => loadPayments(false);
-  $('r-insurances').onclick = () => { loadInsurances(false); loadCoverage(false); };
-  $('r-jobs').onclick = () => loadJobs(false);
-  $('btn-clear').onclick = () => { logRows = []; renderLog(); };
-  $('d-go').onclick = demoExec;
-  $('d-prev').onclick = () => { if (demo.view > 0) { demo.view--; demo.error = null; renderDemo(); } };
-  $('d-next').onclick = () => { if (demo.view < demo.steps.length - 1) { demo.view++; demo.error = null; renderDemo(); } };
-  $('d-reset').onclick = demoReset;
-}
-
-// ---------- scenariusz krok po kroku ----------
-
-let demo = null;
-
-function makeSteps(sid, pid, pid2) {
-  return [
-    {
-      title: 'Dodaj hulajnogę', method: 'POST', path: '/api/scooters', body: { id: sid, name: 'Demo ' + sid, model: 'Xiaomi Mi 4 Pro' },
-      what: 'Dodajemy do floty nową hulajnogę o numerze ' + sid + '. Flota zapisuje ją w swojej bazie (SQLite) ze statusem "available".',
-      look: 'Status 201 (utworzono). W odpowiedzi status hulajnogi to "available".'
-    },
-    {
-      title: 'Odczyt hulajnogi (pierwszy raz)', method: 'GET', path: '/api/scooters/' + sid,
-      what: 'Pytamy o tę hulajnogę. Flota najpierw zagląda do pamięci podręcznej (Redis). Jeszcze jej tam nie ma, więc czyta z bazy i zostawia kopię w Redisie.',
-      look: 'W nagłówku X-Cache jest MISS (pudło): odpowiedź przyszła z bazy.'
-    },
-    {
-      title: 'Odczyt hulajnogi (drugi raz)', method: 'GET', path: '/api/scooters/' + sid,
-      what: 'Pytamy o to samo jeszcze raz. Teraz kopia już leży w Redisie, więc baza w ogóle nie jest dotykana.',
-      look: 'X-Cache: HIT (trafienie): odpowiedź przyszła z pamięci podręcznej.'
-    },
-    {
-      title: 'Ubezpiecz hulajnogę', method: 'POST', path: '/api/insurances', body: { id: sid, scooter_id: sid, rate_percent: 5 },
-      what: 'Tworzymy polisę dla hulajnogi ' + sid + '. Insurance przez Eurekę sprawdza we flocie, czy hulajnoga istnieje. Bez aktywnej polisy płatność za tę hulajnogę nie dostałaby pokrycia ubezpieczeniowego.',
-      look: 'Status 201 i status polisy "active". Stawka 5% oznacza, że od każdej opłaconej płatności za tę hulajnogę składka wyniesie 5% kwoty. Numer polisy (' + sid + ') zobaczysz potem w rekordzie pokrycia.'
-    },
-    {
-      title: 'Utwórz płatność 200 zł', method: 'POST', path: '/api/payments', body: { id: pid, scooter_id: sid, amount: 200 },
-      what: 'Tworzymy płatność. Payment Service nie ma danych hulajnóg, więc przez Eurekę pyta flotę: "czy hulajnoga ' + sid + ' istnieje?". Dopiero po odpowiedzi "tak" zapisuje płatność.',
-      look: 'Status 201 i status płatności "pending" (oczekuje). Żadne zdarzenie jeszcze nie zostało wysłane.'
-    },
-    {
-      title: 'Statystyki płatności hulajnogi (przed)', method: 'GET', path: '/api/scooters/' + sid + '/payment-summary',
-      what: 'Pytamy flotę, ile płatności opłacono za tę hulajnogę. Na razie nic nie opłacono.',
-      look: 'paid_payments_count: 0 i total_paid_amount: 0. Zapamiętaj to, porównamy z krokiem 9.'
-    },
-    {
-      title: 'Opłać płatność', method: 'POST', path: '/api/payments/' + pid + '/pay',
-      what: 'Opłacamy płatność. Payment zmienia jej status na "paid" i wrzuca zdarzenie "PaymentCompleted" do RabbitMQ. Klient dostaje odpowiedź od razu i na nikogo nie czeka.',
-      look: 'Status płatności "paid". Spójrz na plakietki kolejek u góry: obie powinny mieć po 1 wiadomości (żółte). Liczniki RabbitMQ odświeżają się z opóźnieniem kilku sekund, więc poczekaj chwilę.'
-    },
-    {
-      title: 'Scooter odbiera zdarzenie', method: 'POST', path: '/api/scooters/payment-events/consume',
-      what: 'Flota odbiera swoją wiadomość z kolejki, zwiększa statystyki w bazie i dopiero potem potwierdza odbiór brokerowi.',
-      look: 'applied_events: 1. Plakietka kolejki "scooter" wraca na 0, a kolejka "insurance" nadal ma wiadomość, bo ubezpieczenia jej jeszcze nie odebrały.'
-    },
-    {
-      title: 'Statystyki płatności hulajnogi (po)', method: 'GET', path: '/api/scooters/' + sid + '/payment-summary',
-      what: 'Pytamy o te same statystyki co w kroku 6.',
-      look: 'Teraz paid_payments_count: 1 i total_paid_amount: 200. Między krokiem 7 a 8 flota "nie wiedziała" o płatności (spójność ostateczna). X-Cache to MISS, bo odbiór zdarzenia usunął starą kopię z Redisa.'
-    },
-    {
-      title: 'Insurance odbiera zdarzenie', method: 'POST', path: '/api/insurances/payment-events/consume',
-      what: 'Usługa ubezpieczeń odbiera swoją kopię tej samej wiadomości. Hulajnoga ma aktywną polisę z kroku 4, więc powstaje rekord pokrycia ubezpieczeniowego.',
-      look: 'applied_events: 1 i uninsured_events: 0. Obie plakietki kolejek są teraz na 0: jedna publikacja, dwie niezależne kopie.'
-    },
-    {
-      title: 'Pokrycie ubezpieczeniowe', method: 'GET', path: '/api/coverage',
-      what: 'Pobieramy listę pokryć ubezpieczeniowych. Powinien na niej być rekord dla naszej płatności.',
-      look: 'Znajdź płatność ' + pid + ': składka (premium) wynosi 10, czyli 5% (rate_percent z polisy) z 200 zł, a insurance_id to ' + sid + ', czyli polisa z kroku 4.'
-    },
-    {
-      title: 'Anuluj polisę', method: 'POST', path: '/api/insurances/' + sid + '/cancel',
-      what: 'Teraz sprawdzimy drugą stronę reguły: co się dzieje, gdy hulajnoga nie ma aktywnej polisy. Anulujemy polisę z kroku 4.',
-      look: 'Status polisy "cancelled". Pokrycie z kroku 11 zostaje, bo powstało, kiedy polisa jeszcze była aktywna.'
-    },
-    {
-      title: 'Druga płatność 100 zł', method: 'POST', path: '/api/payments', body: { id: pid2, scooter_id: sid, amount: 100 },
-      what: 'Tworzymy drugą płatność za tę samą hulajnogę. Płatności nie obchodzi, czy hulajnoga jest ubezpieczona, sprawdza tylko, czy istnieje.',
-      look: 'Status 201 i status płatności "pending".'
-    },
-    {
-      title: 'Opłać drugą płatność', method: 'POST', path: '/api/payments/' + pid2 + '/pay',
-      what: 'Opłacamy ją. Payment znowu wrzuca zdarzenie "PaymentCompleted" do RabbitMQ, dokładnie tak samo jak w kroku 7.',
-      look: 'Status płatności "paid". Po chwili obie kolejki znowu mają po 1 wiadomości.'
-    },
-    {
-      title: 'Scooter odbiera drugie zdarzenie', method: 'POST', path: '/api/scooters/payment-events/consume',
-      what: 'Flota liczy każdą opłaconą płatność, polisa jej nie dotyczy.',
-      look: 'applied_events: 1. Statystyki hulajnogi to teraz 2 płatności i 300 zł.'
-    },
-    {
-      title: 'Insurance odbiera drugie zdarzenie', method: 'POST', path: '/api/insurances/payment-events/consume',
-      what: 'Insurance szuka aktywnej polisy dla hulajnogi ' + sid + '. Jedyna polisa jest anulowana, więc pokrycie nie powstaje. Wiadomość i tak zostaje potwierdzona (ACK), bo została poprawnie obsłużona.',
-      look: 'applied_events: 0 i uninsured_events: 1. Kolejka "insurance" wraca na 0, wiadomość nie wraca do kolejki.'
-    },
-    {
-      title: 'Pokrycie bez zmian', method: 'GET', path: '/api/coverage',
-      what: 'Jeszcze raz pobieramy listę pokryć.',
-      look: 'Płatność ' + pid + ' (200 zł) nadal ma pokrycie, ale płatności ' + pid2 + ' (100 zł) na liście nie ma: hulajnoga nie była wtedy ubezpieczona, więc nie ma składki.'
-    }
-  ];
-}
-
-function demoReset() {
-  const sid = rid(), pid = rid(), pid2 = rid();
-  demo = { sid: sid, pid: pid, steps: makeSteps(sid, pid, pid2), results: [], done: 0, view: 0, error: null, busy: false };
-  renderDemo();
-  flashText('Scenariusz od nowa: hulajnoga ' + sid + ', płatności ' + pid + ' i ' + pid2 + '.', true);
-}
-
-function renderDemo() {
-  const d = demo, n = d.steps.length, s = d.steps[d.view];
-  const executed = d.view < d.done;
-
-  const list = $('demo-list');
-  list.replaceChildren();
-  d.steps.forEach((st, i) => {
-    const li = el('li', st.title);
-    if (i < d.done) li.classList.add('done');
-    if (i <= d.done) { li.classList.add('avail'); li.onclick = () => { d.view = i; d.error = null; renderDemo(); }; }
-    if (i === d.view) li.classList.add('cur');
-    list.append(li);
-  });
-
-  $('d-pos').textContent = 'Krok ' + (d.view + 1) + ' z ' + n;
-  $('d-title').textContent = (d.view + 1) + '. ' + s.title;
-  $('d-what').textContent = s.what;
-  $('d-req').textContent = s.method + ' ' + s.path + (s.body ? '   ' + JSON.stringify(s.body) : '');
-
-  $('d-prev').disabled = d.view === 0;
-  const go = $('d-go');
-  go.hidden = executed;
-  go.disabled = d.busy || d.view !== d.done;
-  go.textContent = d.error ? '▶ Spróbuj ponownie' : '▶ Wykonaj krok ' + (d.view + 1);
-  const next = $('d-next');
-  next.hidden = !executed;
-  next.disabled = d.view >= n - 1;
-  next.textContent = d.view >= n - 1 ? 'To był ostatni krok' : 'Dalej →';
-
-  const res = executed ? d.results[d.view] : d.error;
-  $('d-result').hidden = !res;
-  if (res) {
-    const st = $('d-status');
-    st.textContent = 'HTTP ' + (res.status || 'ERR') + '   |   X-Cache: ' + (res.cache || '–') + '   |   X-Gateway: ' + (res.gw || '–') + '   |   ' + res.ms + ' ms';
-    st.className = res.ok ? 'ok' : 'err';
-    $('d-body').textContent = pretty(res.text);
-    $('d-look').textContent = res.ok ? s.look : 'Krok się nie powiódł. Sprawdź, czy system działa (plakietki u góry), i spróbuj ponownie.';
-  }
-}
-
-async function demoExec() {
-  const d = demo, i = d.view, s = d.steps[i];
-  if (d.busy || i !== d.done) return;
-  d.busy = true;
-  renderDemo();
-  const r = await call(s.method, s.path, s.body);
-  flash((i + 1) + '. ' + s.title, r);
-  d.busy = false;
-  if (r.ok) { d.results[i] = r; d.done = i + 1; d.error = null; } else { d.error = r; }
-  renderDemo();
-  // Liczniki kolejek w RabbitMQ odświeżają się z opóźnieniem, więc sprawdzamy je kilka razy.
-  loadInfra();
-  setTimeout(loadInfra, 2500);
-  setTimeout(loadInfra, 6000);
-}
-
-// ---------- testy negatywne ----------
-
-// Przygotowanie danych do testu; jeśli się nie uda, test kończy się "błędem przygotowania", a nie fałszywym wynikiem.
 async function need(method, path, body) {
   const r = await call(method, path, body);
-  if (!r.ok) throw new Error(method + ' ' + path + ' -> ' + r.status + ' ' + cut(r.text, 120));
+  if (!r.ok) throw new Error(method + ' ' + path + ' -> ' + r.status + ' ' + detailOf(r));
   return r;
 }
-async function newScooter() {
+async function waitFor(fn, what, timeoutMs) {
+  const end = Date.now() + (timeoutMs || 15000);
+  while (Date.now() < end) { const v = await fn(); if (v) return v; await sleep(700); }
+  throw new Error('nie doczekano się: ' + what);
+}
+async function newScooter(category) {
   const id = rid();
-  await need('POST', '/api/scooters', { id: id, name: 'NEG-' + id, model: 'Test negatywny' });
+  await need('POST', '/api/scooters', { id: id, serial_number: 'NEG-' + id, name: 'NEG-' + id, model: 'Test negatywny', category: category || 'B' });
   return id;
 }
-async function newPolicy() {
-  const sid = await newScooter();
-  await need('POST', '/api/insurances', { id: sid, scooter_id: sid, rate_percent: 5 });
-  return sid;
+async function newPayment(category) {
+  const sid = await newScooter(category), pid = rid();
+  await need('POST', '/api/payments', { id: pid, scooter_id: sid, rental_days: 2 });
+  return { sid: sid, pid: pid };
 }
-async function newJob() {
-  const sid = await newScooter(), id = rid();
-  await need('POST', '/api/jobs', { id: id, scooter_id: sid, description: 'Test negatywny' });
-  return id;
+function insuranceBody(pid, policyId, insured) {
+  return { id: rid(), payment_id: pid, policy_id: policyId || 2,
+    insured: Object.assign({ first_name: 'Test', last_name: 'Negatywny', email: 'test@example.com', phone: '+48 600 000 000' }, insured || {}) };
 }
-async function newPaidPayment() {
-  const sid = await newScooter(), pid = rid();
-  await need('POST', '/api/payments', { id: pid, scooter_id: sid, amount: 50 });
+async function returnedInspection() {
+  const { sid, pid } = await newPayment('B');
   await need('POST', '/api/payments/' + pid + '/pay');
-  return pid;
+  await need('POST', '/api/scooters/' + sid + '/rent');
+  await need('POST', '/api/scooters/' + sid + '/return');
+  const job = await waitFor(async () => {
+    const r = await call('GET', '/api/jobs?type=inspection&scooter_id=' + sid, undefined, true);
+    return r.ok && r.data.length ? r.data[0] : null;
+  }, 'zlecenia przeglądu (ScooterReturned)');
+  return { sid: sid, job: job };
 }
 
-// expect: oczekiwany kod HTTP albo { label, check(r) } dla testów, w których liczy się treść odpowiedzi.
 const NEG = [
-  { group: 'Ubezpieczenia (Insurance)' },
-  { name: 'Polisa dla hulajnogi, której nie ma', expect: 404,
-    why: 'Insurance pyta flotę przez Eurekę, flota odpowiada 404, Insurance przekazuje 404 dalej.',
-    run: () => call('POST', '/api/insurances', { id: rid(), scooter_id: rid(), rate_percent: 5 }) },
-  { name: 'Stawka 0%', expect: 422,
-    why: 'Pydantic: rate_percent musi być większe od 0.',
-    run: () => call('POST', '/api/insurances', { id: rid(), scooter_id: 1, rate_percent: 0 }) },
-  { name: 'Stawka 150%', expect: 422,
-    why: 'Pydantic: rate_percent może wynosić najwyżej 100.',
-    run: () => call('POST', '/api/insurances', { id: rid(), scooter_id: 1, rate_percent: 150 }) },
-  { name: 'Stare pole „premium” zamiast stawki', expect: 422,
-    why: 'Brakuje wymaganego pola rate_percent.',
-    run: () => call('POST', '/api/insurances', { id: rid(), scooter_id: 1, premium: 50 }) },
-  { name: 'Druga polisa z tym samym id', expect: 409,
-    why: 'Numer polisy musi być unikalny.',
-    run: async () => { const id = await newPolicy(); return call('POST', '/api/insurances', { id: id, scooter_id: id, rate_percent: 5 }); } },
-  { name: 'Anulowanie już anulowanej polisy', expect: 409,
-    why: 'Polisy anulowanej nie da się anulować drugi raz.',
-    run: async () => { const id = await newPolicy(); await need('POST', '/api/insurances/' + id + '/cancel'); return call('POST', '/api/insurances/' + id + '/cancel'); } },
-  { name: 'Polisa, której nie ma', expect: 404,
-    why: 'GET nieistniejącego numeru polisy.',
-    run: () => call('GET', '/api/insurances/' + rid()) },
-  { name: 'Płatność bez polisy nie dostaje pokrycia', main: 2, expect: { label: '200, uninsured ≥ 1, brak rekordu', check: r => r.ok && r.extra.uninsured >= 1 && !r.data.some(c => c.payment_id === r.extra.pid) },
-    why: 'Hulajnoga bez polisy, opłacona płatność, Insurance odbiera zdarzenie: ACK, ale żadnego pokrycia.',
+  { group: 'Ubezpieczenia (Insurance) i polisy (Policy)' },
+  { name: 'Ubezpieczenie płatności, której nie ma', expect: 404, why: 'Insurance pyta Payment przez Eurekę, Payment odpowiada 404.',
+    run: () => call('POST', '/api/insurances', insuranceBody(rid())) },
+  { name: 'Błędny e-mail', expect: 422, why: 'Pydantic: e-mail musi mieć postać nazwa@domena.pl.',
+    run: () => call('POST', '/api/insurances', insuranceBody(1, 2, { email: 'jan.kowalski' })) },
+  { name: 'Za krótki telefon', expect: 422, why: 'Pydantic: telefon to 9–15 cyfr (opcjonalnie + i spacje).',
+    run: () => call('POST', '/api/insurances', insuranceBody(1, 2, { phone: '123' })) },
+  { name: 'Polisa Premium dla hulajnogi kategorii C', expect: 409, why: 'Policy Service: polisa nie obejmuje kategorii C; Insurance przekazuje 409.',
+    run: async () => { const { pid } = await newPayment('C'); return call('POST', '/api/insurances', insuranceBody(pid, 3)); } },
+  { name: 'Polisa, której nie ma w katalogu', expect: 404, why: 'Policy Service odpowiada 404 na wycenę nieistniejącej polisy.',
+    run: async () => { const { pid } = await newPayment('B'); return call('POST', '/api/insurances', insuranceBody(pid, 999)); } },
+  { name: 'Ubezpieczenie opłaconej płatności', expect: 409, why: 'Kaucję pobiera się przed płatnością, więc płatność musi być pending.',
+    run: async () => { const { pid } = await newPayment('B'); await need('POST', '/api/payments/' + pid + '/pay'); return call('POST', '/api/insurances', insuranceBody(pid)); } },
+  { name: 'Drugie ubezpieczenie tej samej płatności', expect: 409, why: 'Jedna płatność ma najwyżej jedno aktywne ubezpieczenie.',
+    run: async () => { const { pid } = await newPayment('B'); await need('POST', '/api/insurances', insuranceBody(pid)); return call('POST', '/api/insurances', insuranceBody(pid)); } },
+  { name: 'Anulowanie po płatności', expect: 409, why: 'Po płatności kaucja jest zablokowana, ubezpieczenia nie można anulować.',
     run: async () => {
-      const pid = await newPaidPayment();
-      const c = await need('POST', '/api/insurances/payment-events/consume');
-      const r = await call('GET', '/api/coverage');
-      r.extra = { pid: pid, uninsured: c.data ? c.data.uninsured_events : 0 };
-      return r;
+      const { pid } = await newPayment('B'), body = insuranceBody(pid);
+      await need('POST', '/api/insurances', body); await need('POST', '/api/payments/' + pid + '/pay');
+      await waitFor(async () => { const r = await call('GET', '/api/insurances/' + body.id, undefined, true); return r.ok && r.data.deposit_status === 'held'; }, 'kaucji held');
+      return call('POST', '/api/insurances/' + body.id + '/cancel');
     } },
+  { name: 'Polisa ze stawką 0%', expect: 422, why: 'Pydantic w Policy Service: rate_percent > 0.',
+    run: () => call('POST', '/api/policies', { id: rid(), provider: 'X', name: 'X', conditions: 'X', rate_percent: 0,
+      deposits: { S: 1, A: 1, B: 1, C: 1 }, covered_categories: ['A'], max_coverage_pln: 100 }) },
 
   { group: 'Serwis (Maintenance)' },
-  { name: 'Zlecenie dla hulajnogi, której nie ma', expect: 404,
-    why: 'Maintenance pyta flotę przez Eurekę, flota odpowiada 404.',
+  { name: 'Zlecenie dla hulajnogi, której nie ma', expect: 404, why: 'Maintenance pyta flotę przez Eurekę, flota odpowiada 404.',
     run: () => call('POST', '/api/jobs', { id: rid(), scooter_id: rid(), description: 'Test' }) },
-  { name: 'Pusty opis zlecenia', expect: 422,
-    why: 'Pydantic: opis musi mieć od 1 do 500 znaków.',
-    run: () => call('POST', '/api/jobs', { id: rid(), scooter_id: 1, description: '' }) },
-  { name: 'Drugie zlecenie z tym samym id', expect: 409,
-    why: 'Numer zlecenia musi być unikalny.',
-    run: async () => { const id = await newJob(); return call('POST', '/api/jobs', { id: id, scooter_id: 1, description: 'Duplikat' }); } },
-  { name: 'Zakończenie bez rozpoczęcia', expect: 409,
-    why: 'Maszyna stanów: z "pending" można tylko wystartować, nie zakończyć.',
-    run: async () => { const id = await newJob(); return call('POST', '/api/jobs/' + id + '/complete'); } },
-  { name: 'Start dwa razy', expect: 409,
-    why: 'Zlecenie "in_progress" nie może wystartować ponownie.',
-    run: async () => { const id = await newJob(); await need('POST', '/api/jobs/' + id + '/start'); return call('POST', '/api/jobs/' + id + '/start'); } },
-  { name: 'Start po zakończeniu', expect: 409,
-    why: '"completed" to stan końcowy, z niego nie ma już przejść.',
-    run: async () => {
-      const id = await newJob();
-      await need('POST', '/api/jobs/' + id + '/start');
-      await need('POST', '/api/jobs/' + id + '/complete');
-      return call('POST', '/api/jobs/' + id + '/start');
-    } },
-  { name: 'Zlecenie, którego nie ma', expect: 404,
-    why: 'GET nieistniejącego numeru zlecenia.',
-    run: () => call('GET', '/api/jobs/' + rid()) },
+  { name: 'Ręczne zlecenie przeglądu', expect: 422, why: 'Przeglądy powstają tylko ze zdarzenia ScooterReturned.',
+    run: () => call('POST', '/api/jobs', { id: rid(), scooter_id: 1, description: 'Test', type: 'inspection' }) },
+  { name: 'Zakończenie przeglądu bez wyniku', expect: 422, why: 'Przegląd wymaga wyniku ok albo damaged (od niego zależy kaucja).',
+    run: async () => { const { job } = await returnedInspection(); await need('POST', '/api/jobs/' + job.id + '/start'); return call('POST', '/api/jobs/' + job.id + '/complete'); } },
+  { name: 'Zakończenie bez rozpoczęcia', expect: 409, why: 'Maszyna stanów: z pending można tylko wystartować.',
+    run: async () => { const sid = await newScooter(), id = rid(); await need('POST', '/api/jobs', { id: id, scooter_id: sid, description: 'Test' }); return call('POST', '/api/jobs/' + id + '/complete'); } },
 
-  { group: 'Pozostałe usługi i bramka' },
-  { name: 'Płatność za hulajnogę, której nie ma', expect: 404,
-    why: 'Payment sprawdza hulajnogę we flocie przez Eurekę.',
-    run: () => call('POST', '/api/payments', { id: rid(), scooter_id: rid(), amount: 50 }) },
-  { name: 'Ujemna kwota płatności', expect: 422,
-    why: 'Pydantic: kwota musi być większa od 0.',
-    run: () => call('POST', '/api/payments', { id: rid(), scooter_id: 1, amount: -10 }) },
-  { name: 'Opłacenie płatności drugi raz', expect: 409,
-    why: 'Płatność "paid" nie może być opłacona ponownie (i nie wyśle drugiego zdarzenia).',
-    run: async () => { const pid = await newPaidPayment(); return call('POST', '/api/payments/' + pid + '/pay'); } },
-  { name: 'Wypożyczenie wypożyczonej hulajnogi', expect: 409,
-    why: 'Flota: hulajnoga "rented" nie może być wypożyczona drugi raz.',
-    run: async () => { const id = await newScooter(); await need('POST', '/api/scooters/' + id + '/rent'); return call('POST', '/api/scooters/' + id + '/rent'); } },
-  { name: 'Nieznana ścieżka w bramce', expect: 404,
-    why: 'Żadna trasa w API Gateway nie pasuje do tego adresu.',
+  { group: 'Flota (Scooter) i płatności (Payment)' },
+  { name: 'Hulajnoga z zajętym numerem seryjnym', expect: 409, why: 'Numer seryjny jest unikalny (UNIQUE w SQLite).',
+    run: async () => { const id = await newScooter(); return call('POST', '/api/scooters', { id: rid(), serial_number: 'NEG-' + id, name: 'X', model: 'X', category: 'A' }); } },
+  { name: 'Numer seryjny małymi literami', expect: 422, why: 'Format: wielkie litery, cyfry i myślniki, 4–32 znaki.',
+    run: () => call('POST', '/api/scooters', { id: rid(), serial_number: 'seg-001', name: 'X', model: 'X', category: 'A' }) },
+  { name: 'Nieznana kategoria D', expect: 422, why: 'Kategorie to S, A, B, C.',
+    run: () => call('POST', '/api/scooters', { id: rid(), serial_number: 'NEG-D-' + rid(), name: 'X', model: 'X', category: 'D' }) },
+  { name: 'Wypożyczenie na 31 dni', expect: 422, why: 'Okres wypożyczenia: 1–30 dni.',
+    run: () => call('POST', '/api/payments', { id: rid(), scooter_id: 1, rental_days: 31 }) },
+  { name: 'Płatność za wypożyczoną hulajnogę', expect: 409, why: 'Payment sprawdza we flocie, czy hulajnoga jest dostępna.',
+    run: async () => { const sid = await newScooter(); await need('POST', '/api/scooters/' + sid + '/rent'); return call('POST', '/api/payments', { id: rid(), scooter_id: sid, rental_days: 1 }); } },
+  { name: 'Wypożyczenie hulajnogi czekającej na przegląd', expect: 409, why: 'Po zwrocie hulajnoga ma status inspection do zakończenia przeglądu.',
+    run: async () => { const sid = await newScooter(); await need('POST', '/api/scooters/' + sid + '/rent'); await need('POST', '/api/scooters/' + sid + '/return'); return call('POST', '/api/scooters/' + sid + '/rent'); } },
+  { name: 'Opłacenie płatności drugi raz', expect: 409, why: 'Płatność paid nie może być opłacona ponownie (i nie wyśle drugiego zdarzenia).',
+    run: async () => { const { pid } = await newPayment(); await need('POST', '/api/payments/' + pid + '/pay'); return call('POST', '/api/payments/' + pid + '/pay'); } },
+  { name: 'Nieznana ścieżka w bramce', expect: 404, why: 'Żadna trasa w API Gateway nie pasuje do tego adresu.',
     run: () => call('GET', '/api/nie-ma-takiej-sciezki') }
 ];
-
-function negExpectLabel(t) { return typeof t.expect === 'number' ? String(t.expect) : t.expect.label; }
 
 function renderNeg() {
   const tb = $('t-neg');
   tb.replaceChildren();
   NEG.forEach((t, i) => {
     const tr = el('tr');
-    if (t.group) {
-      const td = el('td', t.group, 'grp'); td.colSpan = 4; tr.append(td); tb.append(tr); return;
-    }
+    if (t.group) { const td = el('td', t.group, 'grp'); td.colSpan = 4; tr.append(td); tb.append(tr); return; }
     const name = el('td', t.name); name.append(el('div', t.why, 'why'));
     const res = el('td', '', 'res'); res.id = 'neg-res-' + i;
-    const btn = el('button', 'Uruchom'); btn.id = 'neg-btn-' + i; btn.onclick = () => runNeg(i);
-    const bt = el('td'); bt.append(btn);
-    tr.append(name, el('td', negExpectLabel(t)), res, bt);
-    // Wiersz pod testem: pełne zapytanie i odpowiedź (widoczny po uruchomieniu testu).
+    const b = el('button', 'Uruchom'); b.id = 'neg-btn-' + i; b.onclick = () => runNeg(i);
+    const bt = el('td'); bt.append(b);
+    tr.append(name, el('td', String(t.expect)), res, bt);
     const xr = el('tr', null, 'xrow'); xr.id = 'neg-x-' + i; xr.hidden = true;
     const xd = el('td'); xd.colSpan = 4; xd.id = 'neg-xd-' + i; xr.append(xd);
     tb.append(tr, xr);
   });
 }
 
-// Zapytanie (metoda, adres, ciało JSON) obok odpowiedzi (kod HTTP, nagłówki z bramki, ciało).
 function exchangeBox(r) {
-  const box = el('div', null, 'xchg');
-  const q = el('div'), a = el('div');
-  q.append(el('b', 'Zapytanie'), el('pre',
-    r.req.method + ' ' + r.req.path + '\n' +
-    (r.req.body === undefined ? '\n(bez ciała)' : 'Content-Type: application/json\n\n' + JSON.stringify(r.req.body, null, 2))));
-  a.append(el('b', 'Odpowiedź'), el('pre',
-    'HTTP ' + (r.status || 'ERR') + (r.gw ? '\nX-Gateway: ' + r.gw : '') + (r.cache ? '\nX-Cache: ' + r.cache : '') +
-    '\n\n' + (r.text ? pretty(r.text) : '(puste ciało)')));
+  const box = el('div', null, 'xchg'), q = el('div'), a = el('div');
+  q.append(el('b', 'Zapytanie'), el('pre', r.req.method + ' ' + r.req.path + '\n' + (r.req.body === undefined ? '\n(bez ciała)' : '\n' + JSON.stringify(r.req.body, null, 2))));
+  a.append(el('b', 'Odpowiedź'), el('pre', 'HTTP ' + (r.status || 'ERR') + (r.gw ? '\nX-Gateway: ' + r.gw : '') + '\n\n' + (r.text ? pretty(r.text) : '(puste ciało)')));
   box.append(q, a);
   return box;
 }
 
-// Ostatnie zapytanie (albo `main` ostatnich) to właściwy test; wcześniejsze to przygotowanie danych (zwinięte).
-function renderTrace(i, trace) {
-  const xd = $('neg-xd-' + i);
-  xd.replaceChildren();
-  if (!trace.length) { xd.append(el('span', '(brak zapytań)', 'muted')); }
-  else {
-    const m = Math.min(NEG[i].main || 1, trace.length);
-    const mains = trace.slice(-m), prep = trace.slice(0, -m);
-    mains.forEach((r, k) => {
-      xd.append(el('b', m > 1 ? 'Zapytanie testowe ' + (k + 1) + ' z ' + m + ': ' + r.req.method + ' ' + r.req.path : 'Zapytanie testowe'), exchangeBox(r));
-    });
-    if (prep.length) {
-      const det = el('details');
-      det.append(el('summary', 'Przygotowanie danych: ' + prep.length + ' zapytań wcześniej (kliknij, żeby rozwinąć)'));
-      prep.forEach((p, k) => { det.append(el('div', (k + 1) + '. ' + p.req.method + ' ' + p.req.path + ' -> ' + p.status, 'mono'), exchangeBox(p)); });
-      xd.append(det);
-    }
-  }
-  $('neg-x-' + i).hidden = false;
-}
-
 async function runNeg(i) {
-  const t = NEG[i], cell = $('neg-res-' + i), btn = $('neg-btn-' + i);
-  btn.disabled = true;
-  cell.textContent = '…'; cell.className = 'res muted'; cell.onclick = null;
+  const t = NEG[i], cell = $('neg-res-' + i), b = $('neg-btn-' + i);
+  b.disabled = true; cell.textContent = '…'; cell.className = 'res muted';
   let pass = false;
   negTrace = [];
   try {
     const r = await t.run();
-    pass = typeof t.expect === 'number' ? r.status === t.expect : t.expect.check(r);
-    let msg = r.status + ' ' + cut(r.text, 90);
-    if (r.extra) msg = r.status + ', uninsured_events: ' + r.extra.uninsured + ', płatność ' + r.extra.pid + (r.data && r.data.some(c => c.payment_id === r.extra.pid) ? ' MA pokrycie' : ' bez pokrycia');
-    cell.textContent = (pass ? '✔ ' : '✘ ') + msg;
+    pass = r.status === t.expect;
+    cell.textContent = (pass ? '✔ ' : '✘ ') + r.status + ' ' + cut(detailOf(r), 80);
     cell.className = 'res ' + (pass ? 'ok' : 'err');
-    flashText('Test: ' + t.name + ' -> ' + (pass ? 'OK' : 'NIE OK') + ' (' + r.status + ')', pass);
   } catch (e) {
     cell.textContent = '✘ błąd przygotowania: ' + e.message;
     cell.className = 'res err';
-    flashText('Test: ' + t.name + ' -> nie udało się przygotować danych', false);
   }
-  renderTrace(i, negTrace);
-  negTrace = null;
-  cell.title = 'Kliknij, żeby zwinąć lub rozwinąć zapytanie i odpowiedź';
+  const xd = $('neg-xd-' + i);
+  xd.replaceChildren();
+  const trace = negTrace; negTrace = null;
+  if (trace.length) {
+    xd.append(el('b', 'Zapytanie testowe'), exchangeBox(trace[trace.length - 1]));
+    if (trace.length > 1) {
+      const det = el('details'); det.append(el('summary', 'Przygotowanie danych: ' + (trace.length - 1) + ' zapytań'));
+      trace.slice(0, -1).forEach(p => det.append(exchangeBox(p)));
+      xd.append(det);
+    }
+  }
+  $('neg-x-' + i).hidden = false;
   cell.onclick = () => { const x = $('neg-x-' + i); x.hidden = !x.hidden; };
-  btn.disabled = false;
-  loadInfra();
+  b.disabled = false;
   return pass;
 }
 
 async function runAllNeg() {
-  const all = $('neg-all');
-  all.disabled = true;
+  $('neg-all').disabled = true;
   let ok = 0, n = 0;
   for (let i = 0; i < NEG.length; i++) {
     if (NEG[i].group) continue;
-    n++;
-    $('neg-sum').textContent = 'Test ' + n + '…';
+    n++; $('neg-sum').textContent = 'Test ' + n + '…';
     if (await runNeg(i)) ok++;
   }
   $('neg-sum').textContent = ok + ' z ' + n + ' OK';
   $('neg-sum').className = ok === n ? 'ok' : 'err';
   flashText('Testy negatywne: ' + ok + ' z ' + n + ' OK', ok === n);
-  all.disabled = false;
+  $('neg-all').disabled = false;
 }
 
-// ---------- start ----------
+// ------------------------------------------------------------- nawigacja i start
+
+function refresh(silent) {
+  if (view === 'client') { loadClientScooters(); renderRentals(); }
+  if (view === 'staff') loadStaff();
+  if (view === 'tech') loadInfra();
+}
+
+function showView(name) {
+  view = name;
+  for (const [k] of VIEWS) { $('view-' + k).hidden = k !== name; $('nav-' + k).className = k === name ? 'on' : ''; }
+  if (location.hash.slice(1) !== name) history.replaceState(null, '', '#' + name);
+  refresh();
+}
+
+function showSubtab(name) {
+  subtab = name;
+  for (const [k] of SUBTABS) { $('tech-' + k).hidden = k !== name; $('sub-' + k).className = k === name ? 'on' : ''; }
+}
+
+function wire() {
+  $('c-filter').onchange = loadClientScooters;
+  $('c-days').oninput = () => { updateSummary(); if (chosen.scooter) loadClientPolicies(); };
+  $('c-pay').onclick = payAndRide;
+  $('s-scooter-form').onsubmit = async e => {
+    e.preventDefault();
+    const id = Number($('s-id').value);
+    const r = await act('Dodanie hulajnogi', 'POST', '/api/scooters', {
+      id: id, serial_number: $('s-serial').value.trim(), name: $('s-name').value.trim() + ' ' + id, model: $('s-model').value.trim(), category: $('s-cat').value });
+    if (r.ok) { $('s-id').value = rid() % 100000; $('s-serial').value = 'SEG-' + new Date().getFullYear() + '-' + String(rid()).slice(-5); }
+  };
+  $('s-job-form').onsubmit = e => {
+    e.preventDefault();
+    act('Nowe zlecenie', 'POST', '/api/jobs', { id: rid(), scooter_id: Number($('s-job-scooter').value), description: $('s-job-desc').value, type: $('s-job-type').value });
+  };
+  document.querySelectorAll('[data-consume]').forEach(b => { b.onclick = () => act(b.textContent, 'POST', b.dataset.consume); });
+  $('t-summary').onsubmit = async e => {
+    e.preventDefault();
+    const r = await act('Statystyki płatności (X-Cache: …)', 'GET', '/api/scooters/' + $('t-summary-id').value + '/payment-summary');
+    flashText('Statystyki płatności hulajnogi -> ' + r.status + ', X-Cache: ' + (r.cache || '–'), r.ok);
+  };
+  $('t-raw').onsubmit = e => {
+    e.preventDefault();
+    let body;
+    const raw = $('t-body').value.trim();
+    if (raw) { try { body = JSON.parse(raw); } catch (err) { flashText('Ciało nie jest poprawnym JSON-em', false); return; } }
+    act($('t-method').value + ' ' + $('t-path').value, $('t-method').value, $('t-path').value, body);
+  };
+  $('btn-clear').onclick = () => { logRows = []; renderLog(); };
+  $('neg-all').onclick = runAllNeg;
+}
 
 function init() {
-  const infra = $('infra');
-  const keys = [['gw', 'Bramka']].concat(SERVICES.map(s => [s, s]), QUEUES.map(q => [q, q]));
-  for (const k of keys) { const b = el('span', k[1], 'badge'); b.id = 'bd-' + k[0]; infra.append(b); }
-
   const nav = $('nav');
-  for (const t of TABS) {
-    const b = el('button', t[1]);
-    b.id = 'nav-' + t[0];
-    b.onclick = () => showTab(t[0]);
-    nav.append(b);
-  }
-  for (const id of ['s-id', 'p-id', 'i-id', 'j-id']) $(id).value = rid();
-
-  wireForms();
+  for (const [k, label] of VIEWS) { const b = el('button', label); b.id = 'nav-' + k; b.onclick = () => showView(k); nav.append(b); }
+  const sub = $('subnav');
+  for (const [k, label] of SUBTABS) { const b = el('button', label); b.id = 'sub-' + k; b.onclick = () => showSubtab(k); sub.append(b); }
+  const infra = $('infra');
+  for (const k of ['gw'].concat(SERVICES, QUEUES)) { const b = el('span', k, 'badge'); b.id = 'bd-' + k; infra.append(b); }
+  $('s-id').value = rid() % 100000;
+  $('s-serial').value = 'SEG-' + new Date().getFullYear() + '-' + String(rid()).slice(-5);
+  wire();
   renderNeg();
-  $('neg-all').onclick = runAllNeg;
-  const fromUrl = location.hash.slice(1);   // np. http://127.0.0.1:8090/#payments otwiera zakładkę Płatności
-  demoReset();
-  showTab(TABS.some(t => t[0] === fromUrl) ? fromUrl : 'demo');
-  loadInfra();
-  setInterval(() => { if ($('auto').checked) { loadInfra(); refreshTab(activeTab, true); } }, 5000);
+  showSubtab('events');
+  loadPricing().then(() => { const h = location.hash.slice(1); showView(VIEWS.some(v => v[0] === h) ? h : 'client'); });
+  setInterval(() => {
+    if (view === 'tech' && !$('auto').checked) return;
+    if (view === 'client') renderRentals();   // lista hulajnóg bez migania wyboru
+    else refresh(true);
+  }, 5000);
 }
 
 init();
