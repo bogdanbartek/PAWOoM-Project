@@ -1,28 +1,30 @@
-# Scooter Rental System — LAB6
+# Scooter Rental System — LAB7
 
-System wypożyczalni hulajnóg elektrycznych: cztery mikrousługi FastAPI za bramką API Gateway, połączone synchronicznie (HTTP przez Eurekę) i asynchronicznie (RabbitMQ). **Od LAB6 cały system działa w kontenerach Docker i uruchamia się jednym poleceniem** `docker compose up --build -d` (instrukcja w sekcji 37).
+System wypożyczalni hulajnóg elektrycznych: pięć mikrousług FastAPI za bramką API Gateway, połączonych synchronicznie (HTTP przez Eurekę) i asynchronicznie (RabbitMQ, konsumenci w tle). Cały system, razem z aplikacją w przeglądarce, uruchamia się jednym poleceniem `docker compose up --build -d` (instrukcja w sekcji 46). **LAB7 wprowadza zmiany uzgodnione z prowadzącym po obronie LAB6** (sekcje 41–47).
 
-- **API Gateway** (`gateway/`, port **8080**) — jedyne wejście dla klienta, trasy `/api/scooters/**`, `/api/payments/**`, `/api/insurances/**`, `/api/coverage/**`, `/api/jobs/**`,
-- **Scooter Rental Service** (`scooter-service/`, `SCOOTER-SERVICE`, port 8101) — flota hulajnóg, SQLite na nazwanym wolumenie i cache Redis, konsument zdarzeń `PaymentCompleted`,
-- **Payment Service** (`payment-service/`, `PAYMENT-SERVICE`, port 8102) — płatności, producent zdarzeń `PaymentCompleted`,
-- **Insurance Service** (`insurance-service/`, `INSURANCE-SERVICE`, port 8103) — polisy i pokrycie ze zdarzeń płatności,
-- **Maintenance Service** (`maintenance-service/`, `MAINTENANCE-SERVICE`, port 8104) — zlecenia serwisowe,
+- **Frontend** (`frontend/`, port **8090**) — aplikacja w przeglądarce: widok klienta, widok obsługi i panel techniczny,
+- **API Gateway** (`gateway/`, port **8080**) — jedyne wejście do usług, trasy `/api/scooters/**`, `/api/payments/**`, `/api/insurances/**`, `/api/jobs/**`, `/api/policies/**`,
+- **Scooter Rental Service** (`scooter-service/`, `SCOOTER-SERVICE`, port 8101) — flota: numer seryjny, kategoria S/A/B/C, przegląd po zwrocie, serwis okresowy; SQLite na wolumenie, cache Redis,
+- **Payment Service** (`payment-service/`, `PAYMENT-SERVICE`, port 8102) — wypożyczenie na N dni, cena z kategorii, producent `PaymentCompleted`,
+- **Insurance Service** (`insurance-service/`, `INSURANCE-SERVICE`, port 8103) — ubezpieczenie wypożyczenia z danymi osoby i kaucją zwrotną,
+- **Maintenance Service** (`maintenance-service/`, `MAINTENANCE-SERVICE`, port 8104) — przeglądy po zwrocie, serwis i naprawy,
+- **Policy Service** (`policy-service/`, `POLICY-SERVICE`, port 8105) — **nowa usługa**: katalog polis zewnętrznego ubezpieczyciela,
 - **Eureka Server** (port 8761), **Redis** i **RabbitMQ** (panel 15672) — infrastruktura w tym samym `compose.yaml`.
 
 ```
-lab6/
-├── compose.yaml                 # cały system w kontenerach (sekcja 36)
-├── eureka-server/               # Dockerfile (wieloetapowy) + .dockerignore
-├── gateway/                     # Dockerfile (wieloetapowy) + .dockerignore
-├── scooter-service/             # usługa 1: Dockerfile + .dockerignore, SQLite na wolumenie /data
-├── payment-service/             # usługa 2: Dockerfile + .dockerignore
-├── insurance-service/           # usługa 3: Dockerfile + .dockerignore
-├── maintenance-service/         # usługa 4: Dockerfile + .dockerignore
-├── frontend/                    # podgląd w przeglądarce (opcjonalny): server.py + index.html
-└── tests/integration/           # testy przez bramkę kontenerów (rabbit_api.py zamiast pika)
+lab7/
+├── compose.yaml                 # 10 kontenerów (sekcja 46)
+├── eureka-server/  gateway/     # infrastruktura (Java, budowanie wieloetapowe)
+├── scooter-service/             # usługa 1 (SQLite na wolumenie /data, Redis)
+├── payment-service/             # usługa 2 (pricing.py - cennik)
+├── insurance-service/           # usługa 3 (kaucja, dwóch konsumentów w tle)
+├── maintenance-service/         # usługa 4 (przeglądy, konsument ScooterReturned)
+├── policy-service/              # usługa 5 (nowa: katalog polis)
+├── frontend/                    # Dockerfile + server.py + index.html
+└── tests/integration/           # pełny przepływ klienta przez bramkę kontenerów
 ```
 
-> Sekcje 1–34 to dokumentacja LAB1–LAB5, zachowana bez zmian merytorycznych (poza poprawką autorstwa Payment Service w sekcjach 18 i 33). Ich polecenia dotyczą ręcznego uruchamiania procesów w lab5, a w LAB6 wszystko uruchamia `compose.yaml`. Opis LAB6 zaczyna się w sekcji 35.
+> Sekcje 1–40 to dokumentacja LAB1–LAB6, zachowana bez zmian. Kontrakty z tych sekcji (np. `amount` w płatności, polisa z `rate_percent` na hulajnogę, `GET /coverage`) zostały w LAB7 zastąpione opisanymi w sekcjach 41–47.
 
 ## 1. Problem i granice
 
@@ -1496,3 +1498,151 @@ Wykonano 2026-11-19: Windows 11, Docker Engine 29.5.3, Docker Compose 5.1.4. **U
 **Komunikacja.** Synchroniczna: klient → bramka (`lb://NAZWA`, `StripPrefix`) → usługa, oraz usługa → flota przez Eurekę (`do_service`, timeout 3 s, mapowanie `404/502/503`). Asynchroniczna: Payment publikuje `PaymentCompleted` do exchange'a `pawoom.events` (typ `topic`), a dwóch niezależnych konsumentów (flota, ubezpieczenia) odbiera go z własnych kolejek, idempotentnie po `event_id`. To najprostsza choreografia Sagi bez orkiestratora.
 
 **Ewolucja kontraktu i wdrożenie.** Zmiany kontraktu wprowadza się wstecznie kompatybilnie (nowe pola opcjonalne, konsument ignoruje nieznane pola). Zmianę niekompatybilną można wystawić równolegle w bramce jako `/api/v2/...` obok `/api/...`. Bramka pozwala też na wzorzec *Strangler Fig*: trasę `/api/scooters/**` można stopniowo przełączyć z dotychczasowej implementacji na nową usługę w jednej linii konfiguracji. Proponowany potok CI/CD: (1) testy jednostkowe z atrapami, (2) `docker compose build`, (3) `docker compose up -d` i `pytest tests/integration` przez bramkę. Na Kubernetes: usługi → `Deployment` + `Service`, `expose` → `ClusterIP`, port bramki → `Ingress`, zmienne → `ConfigMap`/`Secret`, wolumen → `PersistentVolumeClaim`, `healthcheck` → `livenessProbe`/`readinessProbe`.
+
+
+---
+
+# LAB7 — zmiany po konsultacji z prowadzącym
+
+Po obronie LAB6 ustaliliśmy z prowadzącym rozszerzenie domeny: identyfikację hulajnóg numerem seryjnym i kategorią, cenę liczoną z liczby dni i kategorii, katalog polis od zewnętrznego ubezpieczyciela, ubezpieczenie z danymi osoby i kaucją zwracaną po sprawdzeniu hulajnogi, okresowy serwis oraz GUI z perspektywy klienta, uruchamiane razem z systemem.
+
+## 41. Autorzy i zakres zmian
+
+| Usługa | Autor | Zmiana w LAB7 |
+|---|---|---|
+| Scooter Rental Service | Oscar Borowiec (131409) | numer seryjny (unikalny), kategoria S/A/B/C, status `inspection` po zwrocie, licznik wypożyczeń do serwisu, zdarzenie `ScooterReturned` |
+| Payment Service | Oscar Borowiec (131409) | okres wypożyczenia w dniach, kwota = dni × stawka kategorii, `GET /payments/pricing` |
+| Insurance Service | Bartłomiej Bogdan (131407) | ubezpieczenie **wypożyczenia** (płatności) z danymi osoby i kaucją; warunki z Policy Service |
+| Maintenance Service | Bartłomiej Bogdan (131407) | przegląd po zwrocie tworzony ze zdarzenia, wynik `ok`/`damaged`, automatyczny serwis, zdarzenie `InspectionCompleted` |
+| **Policy Service (nowa)** | Bartłomiej Bogdan (131407) | katalog polis fikcyjnego ubezpieczyciela „Mobilna Ochrona TU S.A.”: warunki, stawka, kaucje dla kategorii, wycena |
+| wspólne (`messaging.py`, compose, GUI) | obaj autorzy | konsument zdarzeń w tle, kolejka martwych wiadomości, frontend w kontenerze |
+
+## 42. Model domeny i reguły biznesowe
+
+**Hulajnoga.** `serial_number` (wzorzec `^[A-Z0-9-]{4,32}$`, UNIQUE w SQLite) i `category` (`S`, `A`, `B`, `C`, CHECK w SQLite). Cykl życia:
+
+```
+available --rent--> rented --return--> inspection --przegląd ok--------------------> available
+                                                   \--uszkodzona albo N wypożyczeń--> maintenance --koniec serwisu--> available (licznik = 0)
+```
+
+Serwis okresowy: po zwrocie licznik `rentals_since_service` rośnie o 1. Jeśli po przeglądzie licznik osiągnął `SERVICE_INTERVAL_RENTALS` (w compose `3`), hulajnoga idzie do serwisu, nawet gdy jest sprawna. Hulajnogi w statusie `inspection` ani `maintenance` nie da się wypożyczyć ani opłacić (409).
+
+**Cena.** `pricing.py` w Payment Service: S 120 zł, A 90 zł, B 60 zł, C 40 zł za dzień; okres 1–30 dni. Klient podaje tylko `rental_days`, a płatność przechowuje kopię kategorii i stawki z chwili utworzenia.
+
+**Ubezpieczenie i kaucja.** Ubezpieczenie dotyczy jednej płatności (wypożyczenia). Przy zawarciu Insurance pobiera z Payment Service płatność i hulajnogę, a z Policy Service wycenę: składka = kwota × stawka polisy, kaucja zależy od kategorii hulajnogi. Kopia warunków zostaje w ubezpieczeniu.
+
+```
+awaiting_payment --PaymentCompleted--> held --InspectionCompleted ok------> returned
+       \                                     \--InspectionCompleted damaged--> retained
+        \--cancel (tylko przed płatnością)--> cancelled
+```
+
+## 43. Kontrakt API (nowe i zmienione endpointy, ścieżki przez bramkę)
+
+| Endpoint | Usługa | Opis | Kody |
+|---|---|---|---|
+| `POST /api/scooters` `{id, serial_number, name, model, category}` | Scooter | nowa hulajnoga | 201, 409 (id lub numer seryjny zajęty), 422 |
+| `GET /api/scooters?status=&category=` | Scooter | lista z filtrami (widok klienta: dostępne) | 200, 422 |
+| `GET /api/scooters/by-serial/{serial}` | Scooter | identyfikacja po numerze seryjnym | 200, 404 |
+| `POST /api/scooters/{id}/return` | Scooter | `rented → inspection` + `ScooterReturned` | 200, 404, 409, 503 (broker, zmiana wycofana) |
+| `POST /api/scooters/{id}/inspection-result` `{result}` | Scooter | wołane przez Maintenance | 200, 404, 409, 422 |
+| `POST /api/scooters/{id}/service-complete` | Scooter | wołane przez Maintenance | 200, 404, 409 |
+| `POST /api/payments` `{id, scooter_id, rental_days}` | Payment | wycena wypożyczenia | 201, 404, 409 (hulajnoga niedostępna), 422, 502, 503 |
+| `GET /api/payments/pricing` | Payment | cennik | 200 |
+| `GET /api/policies?category=&active=` | Policy | katalog polis | 200, 422 |
+| `GET /api/policies/{id}/quote?category=&amount=` | Policy | składka i kaucja | 200, 404, 409 (kategoria nieobjęta, polisa wycofana), 422 |
+| `POST /api/policies`, `POST /api/policies/{id}/deactivate` | Policy | dodanie i wycofanie polisy | 201/200, 409, 422 |
+| `POST /api/insurances` `{id, payment_id, policy_id, insured{first_name, last_name, email, phone}}` | Insurance | ubezpieczenie z kaucją | 201, 404, 409 (płatność opłacona, już ubezpieczona, polisa nie obejmuje kategorii), 422, 502, 503 |
+| `GET /api/insurances?scooter_id=&payment_id=&deposit_status=` | Insurance | lista z filtrami | 200 |
+| `POST /api/insurances/{id}/cancel` | Insurance | tylko przed płatnością | 200, 404, 409 |
+| `POST /api/jobs` `{id, scooter_id, description, type: service/repair}` | Maintenance | ręczne zlecenie (przeglądu nie można) | 201, 404, 409, 422 |
+| `POST /api/jobs/{id}/complete` `{result}` | Maintenance | przegląd wymaga `ok`/`damaged` | 200, 404, 409, 422, 503 |
+| `GET /api/jobs?type=&status=&scooter_id=` | Maintenance | lista dla panelu obsługi | 200, 422 |
+
+`GET /api/coverage` i rekordy pokrycia z LAB5 usunięto: składka jest polem ubezpieczenia. Endpointy `/consume` zostały do diagnostyki (patrz sekcja 45). Bramka ma limit odpowiedzi 10 s, bo zawarcie ubezpieczenia to dwa kolejne wywołania po 3 s.
+
+## 44. Zdarzenia i przepływ wypożyczenia
+
+| Zdarzenie | Routing key | Producent | Konsument (kolejka) | Skutek |
+|---|---|---|---|---|
+| `PaymentCompleted` (+ `rental_days`, `category`) | `payment.completed` | Payment | Scooter (`scooter.payment-events`), Insurance (`insurance.payment-events`) | statystyki płatności; kaucja `held` |
+| `ScooterReturned` | `scooter.returned` | Scooter | Maintenance (`maintenance.scooter-events`) | zlecenie przeglądu |
+| `InspectionCompleted` | `maintenance.inspection.completed` | Maintenance | Insurance (`insurance.inspection-events`) | kaucja `returned` / `retained` |
+
+```mermaid
+sequenceDiagram
+    actor K as Klient (frontend)
+    participant P as Payment
+    participant I as Insurance
+    participant PO as Policy
+    participant S as Scooter
+    participant M as Maintenance
+    participant R as RabbitMQ
+    K->>P: POST /payments {scooter_id, rental_days}
+    P->>S: GET /scooters/{id} (kategoria, status)
+    K->>I: POST /insurances {payment_id, policy_id, insured}
+    I->>P: GET /payments/{id}/details
+    I->>PO: GET /policies/{id}/quote
+    K->>P: POST /payments/{id}/pay
+    P-)R: PaymentCompleted
+    R-)I: kaucja held
+    K->>S: POST /scooters/{id}/rent
+    K->>S: POST /scooters/{id}/return
+    S-)R: ScooterReturned
+    R-)M: zlecenie przeglądu
+    Note over M: obsługa: start, complete {result}
+    M->>S: POST /scooters/{id}/inspection-result
+    M-)R: InspectionCompleted
+    R-)I: kaucja returned / retained
+```
+
+Kolejność startu w `compose.yaml` (konsument przed producentem): `policy → insurance → maintenance → scooter → payment → api-gateway → frontend`.
+
+## 45. Konsument w tle i kolejka martwych wiadomości
+
+W LAB5–LAB6 zdarzenia odbierało się ręcznie (`POST …/consume`). W LAB7 każdy konsument ma wątek w tle (`RabbitEventBroker.start_consumer` w `messaging.py`): własne połączenie, `basic_qos(prefetch_count=10)`, `basic_consume`, ACK po przetworzeniu. Przełącznik `EVENT_CONSUMER=background|manual` (domyślnie `background`).
+
+- **Błędna treść** (brak pola, zły typ, niepoprawny JSON, nieznana hulajnoga): `basic_nack(requeue=False)`. Kolejki mają argument `x-dead-letter-exchange: pawoom.dead-letter`, więc wiadomość trafia do kolejki `pawoom.dead-letter`. Usuwa to problem „zatrutej wiadomości” z LAB6, która wracała na początek kolejki i blokowała resztę.
+- **Błąd chwilowy** (np. wyjątek po stronie usługi): `basic_nack(requeue=True)` i sekunda przerwy.
+- **Brak RabbitMQ przy starcie albo zerwane połączenie**: ponowna próba co 5 s, razem z ponownym `queue_bind`. Usuwa ograniczenie z sekcji 38 („kod nie ponawia powiązania samodzielnie”).
+- Stan w pamięci Insurance i Maintenance jest chroniony `threading.Lock`, bo zapisują go równocześnie żądania HTTP i wątki konsumentów.
+- Kolejność kroków przy zakończeniu przeglądu jest odporna na ponowienia: wynik do floty, publikacja `InspectionCompleted`, zapis `completed`. Każdy wykonany krok jest zapisany na zleceniu, więc ponowienie po 503 nie wysyła wyniku do floty drugi raz.
+
+## 46. Uruchomienie, testy i wyniki
+
+```powershell
+cd lab7
+docker compose up --build -d      # 10 kontenerów, wszystkie (healthy)
+docker compose ps
+# po ok. 1–1,5 min (rejestr Eureki): aplikacja http://127.0.0.1:8090
+```
+
+W przeglądarce: **Klient** (wybór hulajnogi → dni → polisa → dane → „Zapłać i jedź” → „Zwróć hulajnogę” → status kaucji), **Obsługa** (przeglądy „Sprawna”/„Uszkodzona”, serwis, flota z licznikiem do serwisu, kaucje, katalog polis), **Panel techniczny** (Eureka, kolejki z liczbą konsumentów i DLQ, ręczne `/consume`, dowolne zapytanie API, testy negatywne, log zapytań). Hulajnogi dodaje się w widoku Obsługa.
+
+**Testy jednostkowe** (bez sieci; atrapy Eureki i `InMemoryEventBroker`), w każdej usłudze `python -m pytest tests -q`:
+
+| Usługa | Wynik |
+|---|---|
+| scooter-service | 55 passed (w tym 5 testów konsumenta w tle i DLQ na atrapie kanału) |
+| payment-service | 31 passed |
+| policy-service | 23 passed |
+| insurance-service | 36 passed |
+| maintenance-service | 32 passed |
+
+**Testy integracyjne** przez bramkę kontenerów (`python -m pytest tests/integration -q`): **11 passed**. Obejmują pełny przepływ klienta (kaucja zwrócona), uszkodzoną hulajnogę (kaucja zatrzymana, serwis, powrót do floty), serwis okresowy po 3 wypożyczeniach, zepsute zdarzenie w `pawoom.dead-letter` i sfałszowany duplikat `InspectionCompleted`. Testy czekają na skutek zdarzeń, bo konsumpcja działa w tle.
+
+**Testy negatywne w GUI:** 21 z 21 zgodnych z oczekiwanym kodem (uruchomione na działającym systemie 2026-11-29).
+
+**Uwaga z weryfikacji.** Po nagłym zamknięciu Docker Desktop kontener RabbitMQ nie wystartował (`Error when reading /var/lib/rabbitmq/.erlang.cookie: eacces` w logu). Pomogło `docker compose rm -sfv rabbitmq` i `docker compose up -d`, czyli nowy kontener z nowym anonimowym wolumenem; dane floty na `scooter_data` zostają.
+
+**Zatrzymanie:** `docker compose down` (baza floty zostaje), `docker compose down -v` (pełny reset).
+
+## 47. Ograniczenia LAB7
+
+- Insurance, Payment, Maintenance i Policy trzymają dane w pamięci procesu. Restart Insurance gubi kaucje `held`, więc zaległe `InspectionCompleted` trafią do licznika `unmatched`. Rozwiązanie: trwała baza jak we flocie.
+- Publikacja „przed commitem” (zwrot hulajnogi, opłacenie płatności) to nie jest Transactional Outbox: awaria między publikacją a zapisem może dać zdarzenie bez zmiany stanu.
+- Nie ma rezerwacji hulajnogi między wyceną a `rent`. Dwie płatności dla tej samej hulajnogi są możliwe, a drugie `rent` dostanie 409 (płatność zostaje opłacona bez wypożyczenia).
+- Orkiestrację wypożyczenia (płatność → ubezpieczenie → `pay` → `rent`) wykonuje frontend. Przy błędzie w środku sekwencji nie ma kompensacji; produkcyjnie zrobiłby to osobny serwis-orkiestrator (Saga z orkiestracją) albo BFF.
+- `guest/guest` w RabbitMQ i brak uwierzytelniania klienta są akceptowalne tylko przy dostępie z pętli zwrotnej hosta. Dane osobowe (imię, nazwisko, e-mail, telefon) nie są szyfrowane.
+- Historia „Moje wypożyczenia” w GUI jest zapisywana w przeglądarce (`localStorage`), bo system nie ma kont klientów.
