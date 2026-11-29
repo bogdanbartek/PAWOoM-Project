@@ -7,7 +7,7 @@ from tests.conftest import MemoryRedis
 
 
 def test_eureka_client_started_and_stopped_with_storage(database_url, monkeypatch):
-    monkeypatch.setenv("CACHE_PREFIX", "lab6:131409:scooter-service-test")
+    monkeypatch.setenv("CACHE_PREFIX", "lab7:131409:scooter-service-test")
     events = []
 
     class OrderedFake:
@@ -38,7 +38,7 @@ def test_eureka_client_started_and_stopped_with_storage(database_url, monkeypatc
 
 
 def test_lab2_api_still_works_with_fake_registry(client, eureka_fake):
-    created = client.post("/scooters", json={"id": 7, "name": "Hulajnoga 7", "model": "Segway"})
+    created = client.post("/scooters", json={"id": 7, "serial_number": "SEG-0007", "name": "Hulajnoga 7", "model": "Segway", "category": "C"})
     assert created.status_code == 201
     response = client.get("/scooters/7")
     assert response.status_code == 200

@@ -3,25 +3,33 @@ from sqlalchemy import CheckConstraint, Float, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
-from app.models import SCOOTER_STATUSES
+from app.models import SCOOTER_CATEGORIES, SCOOTER_STATUSES
 
 _ALLOWED = ", ".join(f"'{status}'" for status in SCOOTER_STATUSES)
+_CATEGORIES = ", ".join(f"'{category}'" for category in SCOOTER_CATEGORIES)
 
 
 class ScooterRow(Base):
     __tablename__ = "scooters"
     __table_args__ = (
-        # Baza pilnuje, żeby w kolumnie nie znalazł się nieznany status.
+        # Baza pilnuje, żeby w kolumnie nie znalazł się nieznany status ani kategoria.
         # Dozwolone PRZEJŚCIA między statusami pilnuje reguła w repozytorium.
         CheckConstraint(f"status IN ({_ALLOWED})", name="ck_scooters_status"),
+        CheckConstraint(f"category IN ({_CATEGORIES})", name="ck_scooters_category"),
         CheckConstraint("id > 0", name="ck_scooters_id_positive"),
+        CheckConstraint("rentals_since_service >= 0", name="ck_scooters_rentals_non_negative"),
     )
 
     # autoincrement=False: identyfikator nadaje klient (numer inwentarzowy), jak w LAB1.
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    # LAB7: numer seryjny producenta - drugi, unikalny identyfikator hulajnogi.
+    serial_number: Mapped[str] = mapped_column(String(32), nullable=False, unique=True)
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     model: Mapped[str] = mapped_column(String(100), nullable=False)
+    category: Mapped[str] = mapped_column(String(1), nullable=False)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="available")
+    # LAB7: liczba wypożyczeń od ostatniego serwisu (serwis okresowy co N wypożyczeń).
+    rentals_since_service: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
 
 
 # --- LAB5: skutek zdarzenia PaymentCompleted i idempotentność konsumenta -------------

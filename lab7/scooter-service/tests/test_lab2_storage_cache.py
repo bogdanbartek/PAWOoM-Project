@@ -3,7 +3,10 @@ import pytest
 
 from conftest import CACHE_TTL, MemoryRedis, cache_key
 
-SCOOTER = {"id": 7, "name": "Hulajnoga 7", "model": "Segway Ninebot G30"}
+SCOOTER = {
+    "id": 7, "serial_number": "SEG-G30-0007", "name": "Hulajnoga 7",
+    "model": "Segway Ninebot G30", "category": "A",
+}
 
 
 # --- 1. Trwałość ------------------------------------------------------------
@@ -21,8 +24,8 @@ def test_data_survives_new_app_instance_with_empty_cache(make_client):
         response = second.get("/scooters/7")
         assert response.status_code == 200
         assert response.headers["X-Cache"] == "MISS"
-        assert response.json() == {**SCOOTER, "status": "rented"}
-        assert second.get("/scooters").json() == [{**SCOOTER, "status": "rented"}]
+        assert response.json() == {**SCOOTER, "status": "rented", "rentals_since_service": 0}
+        assert second.get("/scooters").json() == [{**SCOOTER, "status": "rented", "rentals_since_service": 0}]
 
 
 # --- 2. MISS -> HIT, repozytorium nie jest wołane przy HIT --------------------
@@ -48,7 +51,7 @@ def test_miss_then_hit_does_not_touch_repository(client, redis_fake, monkeypatch
     second = client.get("/scooters/7")
     assert second.status_code == 200
     assert second.headers["X-Cache"] == "HIT"
-    assert second.json() == first.json() == {**SCOOTER, "status": "available"}
+    assert second.json() == first.json() == {**SCOOTER, "status": "available", "rentals_since_service": 0}
 
     assert reads == [7]  # baza czytana tylko przy MISS
 
@@ -71,7 +74,7 @@ def test_rent_and_return_invalidate_cache(client, redis_fake):
     assert client.post("/scooters/7/return").status_code == 200
     response = client.get("/scooters/7")
     assert response.headers["X-Cache"] == "MISS"
-    assert response.json()["status"] == "available"
+    assert response.json()["status"] == "inspection"
 
 
 # --- 4. Awaria cache --------------------------------------------------------

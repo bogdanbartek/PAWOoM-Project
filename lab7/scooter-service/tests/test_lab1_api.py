@@ -1,10 +1,13 @@
-"""Testy z LAB1 - bez zmian w asercjach.
+"""Testy z LAB1 (LAB7: kontrakt z numerem seryjnym, kategorią i licznikiem serwisu).
 
 Fixture `client` (tests/conftest.py) daje teraz świeżą bazę SQLite w tmp_path
 i pusty zamiennik Redis, więc każdy test nadal zaczyna od pustego stanu.
 """
 
-SCOOTER = {"id": 1, "name": "Hulajnoga 1", "model": "Xiaomi Mi 4 Pro"}
+SCOOTER = {
+    "id": 1, "serial_number": "XMI-4PRO-0001", "name": "Hulajnoga 1",
+    "model": "Xiaomi Mi 4 Pro", "category": "B",
+}
 
 
 def test_health(client):
@@ -22,21 +25,21 @@ def test_list_and_detail(client):
 
     response = client.get("/scooters")
     assert response.status_code == 200
-    assert response.json() == [{**SCOOTER, "status": "available"}]
+    assert response.json() == [{**SCOOTER, "status": "available", "rentals_since_service": 0}]
 
     response = client.get("/scooters/1")
     assert response.status_code == 200
-    assert response.json() == {**SCOOTER, "status": "available"}
+    assert response.json() == {**SCOOTER, "status": "available", "rentals_since_service": 0}
 
 
 def test_create_then_read(client):
     response = client.post("/scooters", json=SCOOTER)
     assert response.status_code == 201
-    assert response.json() == {**SCOOTER, "status": "available"}
+    assert response.json() == {**SCOOTER, "status": "available", "rentals_since_service": 0}
 
     response = client.get("/scooters/1")
     assert response.status_code == 200
-    assert response.json() == {**SCOOTER, "status": "available"}
+    assert response.json() == {**SCOOTER, "status": "available", "rentals_since_service": 0}
 
 
 def test_not_found(client):
@@ -59,7 +62,7 @@ def test_duplicate_id_conflict_keeps_original(client):
     assert client.post("/scooters", json=SCOOTER).status_code == 201
 
     response = client.post(
-        "/scooters", json={"id": 1, "name": "Inna nazwa", "model": "Segway Ninebot"}
+        "/scooters", json={**SCOOTER, "serial_number": "SEG-NINE-0002", "name": "Inna nazwa", "model": "Segway Ninebot"}
     )
     assert response.status_code == 409
     assert response.json() == {"detail": "Scooter with this ID already exists"}
@@ -84,16 +87,17 @@ def test_rent_and_return_rules(client):
     assert response.json() == {"detail": "Scooter is not available for rental"}
     assert client.get("/scooters/1").json()["status"] == "rented"
 
-    # Dozwolone: rented -> available.
+    # LAB7: rented -> inspection (przegląd po zwrocie), licznik wypożyczeń + 1.
     response = client.post("/scooters/1/return")
     assert response.status_code == 200
-    assert response.json()["status"] == "available"
+    assert response.json()["status"] == "inspection"
+    assert response.json()["rentals_since_service"] == 1
 
     # Niedozwolone: zwrot niewypożyczonej, stan bez zmian.
     response = client.post("/scooters/1/return")
     assert response.status_code == 409
     assert response.json() == {"detail": "Scooter is not currently rented"}
-    assert client.get("/scooters/1").json()["status"] == "available"
+    assert client.get("/scooters/1").json()["status"] == "inspection"
 
 
 def test_rent_and_return_missing_scooter(client):

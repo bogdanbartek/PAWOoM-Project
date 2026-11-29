@@ -5,7 +5,7 @@ from redis.exceptions import ConnectionError
 from app.main import create_app
 from app.messaging import InMemoryEventBroker
 
-CACHE_PREFIX = "lab6:131409:scooter-service-test"
+CACHE_PREFIX = "lab7:131409:scooter-service-test"
 CACHE_TTL = 60
 
 

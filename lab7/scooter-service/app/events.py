@@ -1,8 +1,13 @@
-"""LAB5: konsument zdarzeń PaymentCompleted (producent: PAYMENT-SERVICE).
+"""Zdarzenia usługi floty.
 
+LAB5: konsument zdarzeń PaymentCompleted (producent: PAYMENT-SERVICE).
 Kontrakt: exchange `pawoom.events` (topic), routing key `payment.completed`,
 kolejka `scooter.payment-events` (durable). Właścicielem kolejki jest konsument.
+
+LAB7: producent zdarzenia ScooterReturned (routing key `scooter.returned`), które odbiera
+MAINTENANCE-SERVICE i tworzy z niego zlecenie przeglądu.
 """
+import uuid
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any
@@ -18,6 +23,22 @@ from app.repository import ScooterNotFoundError
 QUEUE_NAME = "scooter.payment-events"
 ROUTING_KEY = "payment.completed"
 EVENT_TYPE = "PaymentCompleted"
+
+RETURNED_ROUTING_KEY = "scooter.returned"
+RETURNED_EVENT_TYPE = "ScooterReturned"
+
+
+def build_scooter_returned(scooter) -> dict[str, Any]:
+    """Treść zdarzenia ScooterReturned (kontrakt dla MAINTENANCE-SERVICE)."""
+    return {
+        "event_id": f"evt-{uuid.uuid4().hex[:12]}",
+        "event_type": RETURNED_EVENT_TYPE,
+        "scooter_id": scooter.id,
+        "serial_number": scooter.serial_number,
+        "category": scooter.category,
+        "rentals_since_service": scooter.rentals_since_service,
+        "occurred_at": datetime.now(timezone.utc).isoformat(),
+    }
 
 
 class InvalidEventError(ValueError):

@@ -14,12 +14,21 @@ from app.db_models import ScooterRow  # noqa: F401 - rejestruje tabelę w Base.m
 from app.eureka import create_eureka_client
 from app.events import (
     QUEUE_NAME,
+    RETURNED_ROUTING_KEY,
     ROUTING_KEY,
     PaymentEventRepository,
+    build_scooter_returned,
     parse_payment_completed,
 )
 from app.messaging import BrokerUnavailableError, RabbitEventBroker
-from app.models import PaymentSummary, Scooter, ScooterCreate
+from app.models import (
+    InspectionResultIn,
+    PaymentSummary,
+    Scooter,
+    ScooterCategory,
+    ScooterCreate,
+    ScooterStatus,
+)
 from app.repository import (
     DuplicateScooterError,
     ScooterNotFoundError,
@@ -33,6 +42,8 @@ DEFAULT_REDIS_URL = "redis://localhost:6379/0"
 DEFAULT_CACHE_TTL_SECONDS = 60
 EUREKA_APP_NAME = "SCOOTER-SERVICE"  # nazwa logiczna w Eurece (LAB3)
 DEFAULT_PORT = 8101
+# LAB7: serwis okresowy - po tylu wypożyczeniach hulajnoga po przeglądzie idzie do serwisu.
+DEFAULT_SERVICE_INTERVAL_RENTALS = 3
 
 logger = logging.getLogger(__name__)
 
@@ -72,7 +83,8 @@ def create_app(
 
         app.state.engine = engine
         app.state.redis = client
-        app.state.repository = ScooterRepository(sessions)
+        interval = int(os.getenv("SERVICE_INTERVAL_RENTALS", str(DEFAULT_SERVICE_INTERVAL_RENTALS)))
+        app.state.repository = ScooterRepository(sessions, service_interval=interval)
         app.state.cache = JsonCache(client, prefix=prefix, ttl=ttl, resource_name="scooter")
         # LAB5: osobny klucz dla podsumowania płatności (unieważniany przez konsumenta).
         app.state.payment_events = PaymentEventRepository(sessions)
@@ -91,13 +103,15 @@ def create_app(
         # -> stop klienta (wyrejestrowanie) -> zamknięcie zasobów LAB2.
         async with storage_lifespan(app):
             app.state.event_broker = broker
-            try:
-                # Konsument deklaruje exchange, trwałą kolejkę i powiązanie z kluczem routingu.
-                broker.bind_queue(QUEUE_NAME, ROUTING_KEY)
-            except BrokerUnavailableError:
-                # Start HTTP nie może zależeć od brokera; kolejka zostanie
-                # zadeklarowana przy pierwszym udanym /consume (queue_declare).
-                logger.warning("RabbitMQ unavailable at startup; queue %s not bound yet", QUEUE_NAME)
+            if os.getenv("EVENT_CONSUMER", "background") == "background":
+                # LAB7: konsument w tle sam deklaruje kolejkę i powiązanie, a przy braku
+                # RabbitMQ ponawia próbę co kilka sekund (start HTTP od brokera nie zależy).
+                broker.start_consumer(QUEUE_NAME, ROUTING_KEY, lambda event: _handle_payment_event(app, event))
+            else:
+                try:
+                    broker.bind_queue(QUEUE_NAME, ROUTING_KEY)
+                except BrokerUnavailableError:
+                    logger.warning("RabbitMQ unavailable at startup; queue %s not bound yet", QUEUE_NAME)
             app.state.eureka_client = registry
             await registry.start()
             try:
@@ -111,7 +125,7 @@ def create_app(
     app = FastAPI(
         title=SERVICE_NAME,
         description="Student microservice for scooter rentals",
-        version="0.4.0",
+        version="0.7.0",
         lifespan=lifespan,
     )
 
@@ -143,8 +157,19 @@ def create_app(
         }
 
     @app.get("/scooters", response_model=list[Scooter])
-    def list_scooters(request: Request) -> list[Scooter]:
-        return request.app.state.repository.list_all()
+    def list_scooters(
+        request: Request, status: ScooterStatus | None = None, category: ScooterCategory | None = None
+    ) -> list[Scooter]:
+        """LAB7: opcjonalne filtry, np. ?status=available&category=A (lista dla klienta)."""
+        return request.app.state.repository.list_all(status=status, category=category)
+
+    @app.get("/scooters/by-serial/{serial_number}", response_model=Scooter)
+    def get_scooter_by_serial(serial_number: str, request: Request) -> Scooter:
+        """LAB7: identyfikacja hulajnogi po numerze seryjnym (np. z naklejki na ramie)."""
+        try:
+            return request.app.state.repository.get_by_serial(serial_number)
+        except ScooterNotFoundError:
+            raise HTTPException(status_code=404, detail="Scooter not found")
 
     @app.get("/scooters/{scooter_id}", response_model=Scooter)
     def get_scooter(scooter_id: int, request: Request, response: Response) -> Scooter:
@@ -185,30 +210,19 @@ def create_app(
 
     @app.post("/scooters/payment-events/consume")
     def consume_payment_events(request: Request) -> dict:
-        """LAB5: pobiera dostępne wiadomości z kolejki (basic_get, auto_ack=False) i je przetwarza."""
+        """Ręczne pobranie oczekujących wiadomości (diagnostyka; zwykle robi to konsument w tle)."""
         stats = {"applied": 0, "duplicates": 0, "ignored": 0}
 
         def handle_event(event: dict) -> None:
-            parsed = parse_payment_completed(event)  # błąd -> wyjątek -> basic_nack(requeue=True)
-            if parsed is None:
-                stats["ignored"] += 1
-                return
-            if request.app.state.payment_events.apply_payment_completed(parsed):  # commit w SQLite
-                stats["applied"] += 1
-                # Dopiero po commicie unieważniamy kopię - kolejny GET przez bramkę da MISS.
-                if not request.app.state.summary_cache.delete(parsed.scooter_id):
-                    logger.warning("Cache invalidation failed for summary %s", parsed.scooter_id)
-            else:
-                stats["duplicates"] += 1
-            # Powrót bez wyjątku -> broker wyśle basic_ack (po zapisie).
+            stats[_handle_payment_event(request.app, event)] += 1
 
         try:
             consumed = request.app.state.event_broker.consume_available(QUEUE_NAME, handle_event)
         except BrokerUnavailableError as exc:
             raise HTTPException(status_code=503, detail="RabbitMQ broker is unavailable") from exc
         except (ValueError, LookupError) as exc:
-            # InvalidEventError, nieznana hulajnoga, niepoprawny JSON: wiadomość wróciła
-            # do kolejki (basic_nack, requeue=True) - patrz ograniczenia (brak DLQ).
+            # InvalidEventError, nieznana hulajnoga, niepoprawny JSON: wiadomość trafiła
+            # do kolejki martwych wiadomości pawoom.dead-letter (basic_nack, requeue=False).
             raise HTTPException(status_code=422, detail=f"Invalid event payload: {exc}") from exc
         return {
             "queue": QUEUE_NAME,
@@ -232,9 +246,51 @@ def create_app(
 
     @app.post("/scooters/{scooter_id}/return", response_model=Scooter)
     def return_scooter(scooter_id: int, request: Request) -> Scooter:
-        return _change_status(request, scooter_id, request.app.state.repository.return_scooter)
+        """LAB7: rented -> inspection i zdarzenie ScooterReturned (publikacja przed commitem)."""
+
+        def publish_returned(scooter: Scooter) -> None:
+            request.app.state.event_broker.publish(RETURNED_ROUTING_KEY, build_scooter_returned(scooter))
+
+        def operation(sid: int) -> Scooter:
+            return request.app.state.repository.return_scooter(sid, publish_returned)
+
+        try:
+            return _change_status(request, scooter_id, operation)
+        except BrokerUnavailableError as exc:
+            # Wyjątek z publikacji wycofał transakcję: hulajnoga nadal `rented`, klient może ponowić.
+            raise HTTPException(status_code=503, detail="RabbitMQ broker is unavailable") from exc
+
+    @app.post("/scooters/{scooter_id}/inspection-result", response_model=Scooter)
+    def inspection_result(scooter_id: int, data: InspectionResultIn, request: Request) -> Scooter:
+        """LAB7: wynik przeglądu z MAINTENANCE-SERVICE: inspection -> available / maintenance."""
+        return _change_status(
+            request, scooter_id,
+            lambda sid: request.app.state.repository.apply_inspection_result(sid, data.result),
+        )
+
+    @app.post("/scooters/{scooter_id}/service-complete", response_model=Scooter)
+    def service_complete(scooter_id: int, request: Request) -> Scooter:
+        """LAB7: koniec serwisu z MAINTENANCE-SERVICE: maintenance -> available, licznik = 0."""
+        return _change_status(request, scooter_id, request.app.state.repository.complete_service)
 
     return app
+
+
+def _handle_payment_event(app: FastAPI, event: dict) -> str:
+    """Skutek jednego zdarzenia PaymentCompleted; wspólny dla konsumenta w tle i /consume.
+
+    Wyjątek (zła treść, nieznana hulajnoga) -> basic_nack bez ponowienia (DLQ).
+    Powrót bez wyjątku -> basic_ack (po commicie w SQLite).
+    """
+    parsed = parse_payment_completed(event)
+    if parsed is None:
+        return "ignored"
+    if not app.state.payment_events.apply_payment_completed(parsed):  # commit w SQLite
+        return "duplicates"
+    # Dopiero po commicie unieważniamy kopię - kolejny GET przez bramkę da MISS.
+    if not app.state.summary_cache.delete(parsed.scooter_id):
+        logger.warning("Cache invalidation failed for summary %s", parsed.scooter_id)
+    return "applied"
 
 
 def _change_status(request: Request, scooter_id: int, operation) -> Scooter:

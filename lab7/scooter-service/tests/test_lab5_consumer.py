@@ -2,7 +2,10 @@
 from app.events import QUEUE_NAME, ROUTING_KEY
 from tests.conftest import CACHE_PREFIX, MemoryRedis
 
-SCOOTER = {"id": 1, "name": "Hulajnoga 1", "model": "Xiaomi Mi 4 Pro"}
+SCOOTER = {
+    "id": 1, "serial_number": "XMI-4PRO-0001", "name": "Hulajnoga 1",
+    "model": "Xiaomi Mi 4 Pro", "category": "B",
+}
 CONSUME = "/scooters/payment-events/consume"
 
 
@@ -109,7 +112,7 @@ def test_broker_outage_returns_503_and_keeps_state(client, broker):
 # --- testy dodatkowe ---------------------------------------------------------
 
 
-def test_invalid_event_is_rejected_requeued_and_changes_nothing(client, broker):
+def test_invalid_event_goes_to_dead_letter_and_changes_nothing(client, broker):
     client.post("/scooters", json=SCOOTER)
     bad = {"event_type": "PaymentCompleted", "scooter_id": 1, "amount": 5}  # brak event_id
     broker.publish(ROUTING_KEY, bad)
@@ -118,7 +121,9 @@ def test_invalid_event_is_rejected_requeued_and_changes_nothing(client, broker):
 
     assert response.status_code == 422
     assert "event_id" in response.json()["detail"]
-    assert list(broker._queues[QUEUE_NAME]) == [bad]  # NACK -> wiadomość nadal w kolejce
+    # LAB7: NACK bez ponowienia -> wiadomość w DLQ, kolejka nie jest zablokowana.
+    assert broker.queued(QUEUE_NAME) == 0
+    assert broker.dead_letters == [bad]
     assert client.get("/scooters/1/payment-summary").json()["paid_payments_count"] == 0
 
 
@@ -150,8 +155,8 @@ def test_payment_summary_404_for_missing_scooter_and_scooter_record_untouched(cl
     broker.publish(ROUTING_KEY, payment_completed())
     client.post(CONSUME)
 
-    # Kontrakt LAB1 bez zmian: rekord hulajnogi nie dostał nowych pól.
-    assert client.get("/scooters/1").json() == {**SCOOTER, "status": "rented"}
+    # Zdarzenie płatności nie zmienia rekordu hulajnogi (tylko statystyki płatności).
+    assert client.get("/scooters/1").json() == {**SCOOTER, "status": "rented", "rentals_since_service": 0}
 
 
 def test_two_events_accumulate_amounts(client, broker):
