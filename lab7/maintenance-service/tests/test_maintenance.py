@@ -1,15 +1,16 @@
-"""Testy API Maintenance Service — LAB1 (CRUD + reguły) i LAB3 (Eureka)."""
+"""Testy API Maintenance Service — LAB1 (CRUD + reguły) i LAB3 (Eureka); LAB7: typ zlecenia."""
 from urllib.error import HTTPError, URLError
 
 import pytest
 from fastapi.testclient import TestClient
 
 from app.main import SERVICE_NAME, create_app
+from app.messaging import InMemoryEventBroker
 from tests.conftest import SCOOTER, FakeEurekaClient, job_body
 
 
 def run(fake, method, path, **kwargs):
-    with TestClient(create_app(eureka_client=fake)) as client:
+    with TestClient(create_app(eureka_client=fake, event_broker=InMemoryEventBroker())) as client:
         response = client.request(method, path, **kwargs)
         health = client.get("/health")
         jobs = client.get("/jobs").json()
@@ -38,7 +39,8 @@ def test_create_then_read(client, eureka_fake):
     created = client.post("/jobs", json=job_body())
     assert created.status_code == 201
     assert created.json() == {
-        "id": 1, "scooter_id": 1, "description": "Wymiana opon", "status": "pending"
+        "id": 1, "scooter_id": 1, "description": "Wymiana opon", "type": "repair", "status": "pending",
+        "result": None, "scooter_status_after": None, "source_event_id": None, "follow_up_of": None,
     }
     assert client.get("/jobs/1").json() == created.json()
     assert len(client.get("/jobs").json()) == 1

@@ -1,18 +1,48 @@
 """Maintenance Service — mikrousługa serwisowania hulajnóg.
 
-Właściciel danych: zlecenia serwisowe (`id`, `scooter_id`, `description`, `status`).
-Danych hulajnóg NIE przechowuje - pyta o nie SCOOTER-SERVICE przez Eurekę.
+Właściciel danych: zlecenia serwisowe (`id`, `scooter_id`, `type`, `description`, `status`).
+Danych hulajnóg NIE przechowuje - pyta o nie i zmienia ich stan przez SCOOTER-SERVICE (Eureka).
 
 Maszyna stanów zlecenia:
   pending  →  in_progress  →  completed
+
+LAB7:
+- ScooterReturned (w tle) → zlecenie przeglądu (type=inspection).
+- Zakończenie przeglądu z wynikiem ok/damaged:
+    1. POST /scooters/{id}/inspection-result w SCOOTER-SERVICE (available albo maintenance),
+    2. publikacja InspectionCompleted (INSURANCE-SERVICE rozlicza kaucję),
+    3. jeśli hulajnoga trafiła do maintenance - automatyczne zlecenie serwisu.
+- Zakończenie serwisu/naprawy: POST /scooters/{id}/service-complete (available, licznik = 0).
+Każdy krok jest zapisywany na zleceniu, więc ponowienie po błędzie (503) nie powtarza
+kroków już wykonanych.
 """
+import json
+import logging
+import os
+import threading
 from contextlib import asynccontextmanager
 from urllib.error import HTTPError, URLError
 
 from fastapi import FastAPI, HTTPException, Request
+from starlette.concurrency import run_in_threadpool
 
 from app.eureka import create_eureka_client
-from app.models import MaintenanceCreate, MaintenanceDetails, MaintenanceJob
+from app.events import (
+    INSPECTION_ROUTING_KEY,
+    RETURNED_QUEUE,
+    RETURNED_ROUTING_KEY,
+    build_inspection_completed,
+    parse_scooter_returned,
+)
+from app.messaging import BrokerUnavailableError, RabbitEventBroker
+from app.models import (
+    JobType,
+    MaintenanceComplete,
+    MaintenanceCreate,
+    MaintenanceDetails,
+    MaintenanceJob,
+    MaintenanceStatus,
+)
 
 SERVICE_NAME = "Maintenance Service"
 EUREKA_APP_NAME = "MAINTENANCE-SERVICE"
@@ -21,27 +51,57 @@ DEFAULT_PORT = 8104
 SCOOTER_SERVICE = "SCOOTER-SERVICE"
 DEPENDENCY_TIMEOUT_SECONDS = 3
 
+logger = logging.getLogger(__name__)
 
-def create_app(eureka_client=None) -> FastAPI:
-    """Fabryka aplikacji. Testy podają zamiennik klienta Eureka."""
+
+class JobStore:
+    """Magazyn w pamięci procesu. Zapisują go żądania HTTP i wątek konsumenta, stąd blokada."""
+
+    def __init__(self) -> None:
+        self.lock = threading.Lock()
+        self.jobs: dict[int, MaintenanceJob] = {}
+        self.processed_events: set[str] = set()
+        # Zlecenia z przeglądu, które czekają na publikację InspectionCompleted po błędzie brokera.
+        self.published_inspections: set[int] = set()
+
+    def next_id(self) -> int:
+        return max(self.jobs, default=0) + 1
+
+
+def create_app(eureka_client=None, event_broker=None) -> FastAPI:
+    """Fabryka aplikacji. Testy podają zamiennik klienta Eureka i brokera."""
     registry = eureka_client if eureka_client is not None else create_eureka_client(
         EUREKA_APP_NAME, DEFAULT_PORT
     )
+    broker = event_broker if event_broker is not None else RabbitEventBroker()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        app.state.jobs: dict[int, MaintenanceJob] = {}
+        app.state.store = JobStore()
         app.state.eureka_client = registry
+        app.state.event_broker = broker
+        if os.getenv("EVENT_CONSUMER", "background") == "background":
+            broker.start_consumer(
+                RETURNED_QUEUE, RETURNED_ROUTING_KEY, lambda event: _handle_scooter_returned(app.state.store, event)
+            )
+        else:
+            try:
+                broker.bind_queue(RETURNED_QUEUE, RETURNED_ROUTING_KEY)
+            except BrokerUnavailableError:
+                logger.warning("RabbitMQ unavailable at startup; queue %s not bound yet", RETURNED_QUEUE)
         await registry.start()
         try:
             yield
         finally:
-            await registry.stop()
+            try:
+                await registry.stop()
+            finally:
+                broker.close()
 
     app = FastAPI(
         title=SERVICE_NAME,
         description="Student microservice for scooter maintenance management",
-        version="0.1.0",
+        version="0.7.0",
         lifespan=lifespan,
     )
 
@@ -54,8 +114,20 @@ def create_app(eureka_client=None) -> FastAPI:
     # -------------------------------------------------------------------- jobs
 
     @app.get("/jobs", response_model=list[MaintenanceJob])
-    async def list_jobs(request: Request) -> list[MaintenanceJob]:
-        return list(request.app.state.jobs.values())
+    async def list_jobs(
+        request: Request,
+        type: JobType | None = None,
+        status: MaintenanceStatus | None = None,
+        scooter_id: int | None = None,
+    ) -> list[MaintenanceJob]:
+        jobs = sorted(request.app.state.store.jobs.values(), key=lambda j: j.id)
+        if type is not None:
+            jobs = [j for j in jobs if j.type == type]
+        if status is not None:
+            jobs = [j for j in jobs if j.status == status]
+        if scooter_id is not None:
+            jobs = [j for j in jobs if j.scooter_id == scooter_id]
+        return jobs
 
     @app.get("/jobs/{job_id}", response_model=MaintenanceJob)
     async def get_job(job_id: int, request: Request) -> MaintenanceJob:
@@ -63,78 +135,206 @@ def create_app(eureka_client=None) -> FastAPI:
 
     @app.post("/jobs", response_model=MaintenanceJob, status_code=201)
     async def create_job(data: MaintenanceCreate, request: Request) -> MaintenanceJob:
-        jobs = request.app.state.jobs
-        if data.id in jobs:
+        store: JobStore = request.app.state.store
+        if data.id in store.jobs:
             raise HTTPException(status_code=409, detail="Job with this ID already exists")
 
         # Zlecenie powstaje tylko dla hulajnogi, której istnienie potwierdziła usługa floty.
-        await _fetch_scooter(request, data.scooter_id)
+        await _call_scooter(request, f"/scooters/{data.scooter_id}", expected_id=data.scooter_id)
 
         job = MaintenanceJob(**data.model_dump())
-        jobs[job.id] = job
+        with store.lock:
+            if data.id in store.jobs:
+                raise HTTPException(status_code=409, detail="Job with this ID already exists")
+            store.jobs[job.id] = job
         return job
 
     @app.post("/jobs/{job_id}/start", response_model=MaintenanceJob)
     async def start_job(job_id: int, request: Request) -> MaintenanceJob:
         """Reguła: można rozpocząć tylko zlecenie w stanie `pending`."""
-        job = _get_or_404(request, job_id)
-        if job.status != "pending":
-            raise HTTPException(
-                status_code=409,
-                detail=f"Job cannot be started from status '{job.status}' (must be 'pending')",
-            )
-        updated = job.model_copy(update={"status": "in_progress"})
-        request.app.state.jobs[job_id] = updated
+        store: JobStore = request.app.state.store
+        with store.lock:
+            job = _get_or_404(request, job_id)
+            if job.status != "pending":
+                raise HTTPException(
+                    status_code=409,
+                    detail=f"Job cannot be started from status '{job.status}' (must be 'pending')",
+                )
+            updated = job.model_copy(update={"status": "in_progress"})
+            store.jobs[job_id] = updated
         return updated
 
     @app.post("/jobs/{job_id}/complete", response_model=MaintenanceJob)
-    async def complete_job(job_id: int, request: Request) -> MaintenanceJob:
-        """Reguła: można zakończyć tylko zlecenie w stanie `in_progress`."""
+    async def complete_job(
+        job_id: int, request: Request, data: MaintenanceComplete | None = None
+    ) -> MaintenanceJob:
+        """Reguła: można zakończyć tylko zlecenie w stanie `in_progress`.
+
+        Przegląd wymaga wyniku `ok` albo `damaged`; serwis i naprawa wyniku nie mają.
+        """
+        store: JobStore = request.app.state.store
         job = _get_or_404(request, job_id)
         if job.status != "in_progress":
             raise HTTPException(
                 status_code=409,
                 detail=f"Job cannot be completed from status '{job.status}' (must be 'in_progress')",
             )
-        updated = job.model_copy(update={"status": "completed"})
-        request.app.state.jobs[job_id] = updated
-        return updated
+        result = data.result if data is not None else None
+        if job.type == "inspection":
+            if result is None:
+                raise HTTPException(status_code=422, detail="Inspection result is required ('ok' or 'damaged')")
+            if job.result is not None and job.result != result:
+                raise HTTPException(status_code=409, detail=f"Inspection result already recorded as '{job.result}'")
+            job = await _complete_inspection(request, job, result)
+        else:
+            if result is not None:
+                raise HTTPException(status_code=422, detail="Only inspections have a result")
+            job = await _complete_service(request, job)
+        return job
 
     @app.get("/jobs/{job_id}/details", response_model=MaintenanceDetails)
     async def job_details(job_id: int, request: Request) -> MaintenanceDetails:
         job = _get_or_404(request, job_id)
-        scooter = await _fetch_scooter(request, job.scooter_id)
+        scooter = await _call_scooter(request, f"/scooters/{job.scooter_id}", expected_id=job.scooter_id)
         return MaintenanceDetails(job=job, scooter=scooter)
+
+    @app.post("/jobs/scooter-events/consume")
+    def consume_scooter_events(request: Request) -> dict:
+        """Ręczne pobranie oczekujących zdarzeń (diagnostyka; zwykle robi to konsument w tle)."""
+        stats: dict[str, int] = {}
+
+        def handle(event: dict) -> None:
+            outcome = _handle_scooter_returned(request.app.state.store, event)
+            stats[outcome] = stats.get(outcome, 0) + 1
+
+        try:
+            consumed = request.app.state.event_broker.consume_available(RETURNED_QUEUE, handle)
+        except BrokerUnavailableError as exc:
+            raise HTTPException(status_code=503, detail="RabbitMQ broker is unavailable") from exc
+        except (ValueError, LookupError) as exc:
+            raise HTTPException(status_code=422, detail=f"Invalid event payload: {exc}") from exc
+        return {"queue": RETURNED_QUEUE, "consumed_messages": consumed, **stats}
 
     return app
 
 
+# ------------------------------------------------------------ logika zleceń
+
+
+async def _complete_inspection(request: Request, job: MaintenanceJob, result: str) -> MaintenanceJob:
+    store: JobStore = request.app.state.store
+    # Krok 1: wynik przeglądu do floty (pomijany przy ponowieniu, jeśli już wykonany).
+    if job.scooter_status_after is None:
+        scooter = await _call_scooter(
+            request, f"/scooters/{job.scooter_id}/inspection-result", method="POST", data={"result": result}
+        )
+        job = _save(store, job.model_copy(update={"result": result, "scooter_status_after": scooter.get("status")}))
+
+    # Krok 2: zdarzenie dla ubezpieczeń (błąd brokera -> 503, zlecenie zostaje in_progress).
+    if job.id not in store.published_inspections:
+        event = build_inspection_completed(job.id, job.scooter_id, result, job.scooter_status_after)
+        try:
+            await run_in_threadpool(request.app.state.event_broker.publish, INSPECTION_ROUTING_KEY, event)
+        except BrokerUnavailableError as exc:
+            raise HTTPException(status_code=503, detail="RabbitMQ broker is unavailable") from exc
+        store.published_inspections.add(job.id)
+
+    # Krok 3: zakończenie i ewentualny serwis (uszkodzenie albo serwis okresowy).
+    with store.lock:
+        completed = job.model_copy(update={"status": "completed"})
+        store.jobs[job.id] = completed
+        if job.scooter_status_after == "maintenance":
+            reason = (
+                "Naprawa uszkodzeń stwierdzonych na przeglądzie"
+                if result == "damaged"
+                else "Serwis okresowy (limit wypożyczeń od ostatniego serwisu)"
+            )
+            follow_up = MaintenanceJob(
+                id=store.next_id(), scooter_id=job.scooter_id, type="service",
+                description=f"{reason} #{job.id}", follow_up_of=job.id,
+            )
+            store.jobs[follow_up.id] = follow_up
+    return completed
+
+
+async def _complete_service(request: Request, job: MaintenanceJob) -> MaintenanceJob:
+    store: JobStore = request.app.state.store
+    try:
+        scooter = await _call_scooter(request, f"/scooters/{job.scooter_id}/service-complete", method="POST")
+        status_after = scooter.get("status")
+    except HTTPException as exc:
+        # Hulajnoga nie jest w maintenance (np. drobna naprawa sprawnej hulajnogi):
+        # zlecenie się kończy, stan floty zostaje bez zmian.
+        if exc.status_code != 409:
+            raise
+        status_after = None
+    return _save(store, job.model_copy(update={"status": "completed", "scooter_status_after": status_after}))
+
+
+def _handle_scooter_returned(store: JobStore, event: dict) -> str:
+    """ScooterReturned -> nowe zlecenie przeglądu. Wyjątek z parsera -> DLQ; powrót -> ACK."""
+    parsed = parse_scooter_returned(event)
+    if parsed is None:
+        return "ignored"
+    with store.lock:
+        if parsed.event_id in store.processed_events:
+            return "duplicates"
+        store.processed_events.add(parsed.event_id)
+        serial = f" (SN {parsed.serial_number})" if parsed.serial_number else ""
+        job = MaintenanceJob(
+            id=store.next_id(), scooter_id=parsed.scooter_id, type="inspection",
+            description=f"Przegląd po zwrocie hulajnogi{serial}", source_event_id=parsed.event_id,
+        )
+        store.jobs[job.id] = job
+    return "created"
+
+
+# --------------------------------------------------------------- pomocnicze
+
+
+def _save(store: JobStore, job: MaintenanceJob) -> MaintenanceJob:
+    with store.lock:
+        store.jobs[job.id] = job
+    return job
+
+
 def _get_or_404(request: Request, job_id: int) -> MaintenanceJob:
-    job = request.app.state.jobs.get(job_id)
+    job = request.app.state.store.jobs.get(job_id)
     if job is None:
         raise HTTPException(status_code=404, detail="Maintenance job not found")
     return job
 
 
-async def _fetch_scooter(request: Request, scooter_id: int) -> dict:
-    """GET /scooters/{id} w SCOOTER-SERVICE, adres wybiera klient Eureka po nazwie logicznej."""
+def _error_detail(exc: HTTPError, default: str) -> str:
     try:
-        scooter = await request.app.state.eureka_client.do_service(
-            SCOOTER_SERVICE,
-            f"/scooters/{scooter_id}",
-            return_type="json",
-            timeout=DEPENDENCY_TIMEOUT_SECONDS,
-        )
+        detail = json.loads(exc.read().decode("utf-8")).get("detail")
+    except Exception:  # noqa: BLE001
+        return default
+    return detail if isinstance(detail, str) else default
+
+
+async def _call_scooter(request: Request, path: str, method: str = "GET", data: dict | None = None,
+                        expected_id: int | None = None) -> dict:
+    """Wywołanie SCOOTER-SERVICE po nazwie logicznej w Eurece z mapowaniem błędów.
+
+    404 -> 404, 409 (reguła floty) -> 409 z opisem floty, inny błąd HTTP -> 502,
+    brak połączenia lub timeout -> 503.
+    """
+    kwargs = {"return_type": "json", "timeout": DEPENDENCY_TIMEOUT_SECONDS}
+    if method != "GET":
+        kwargs.update(method=method, headers={"Content-Type": "application/json"}, data=data)
+    try:
+        scooter = await request.app.state.eureka_client.do_service(SCOOTER_SERVICE, path, **kwargs)
     except HTTPError as exc:
         if exc.code == 404:
             raise HTTPException(status_code=404, detail="Scooter not found") from exc
-        raise HTTPException(
-            status_code=502, detail="Scooter Service returned an HTTP error"
-        ) from exc
+        if exc.code == 409:
+            raise HTTPException(status_code=409, detail=_error_detail(exc, "Scooter Service rejected the change")) from exc
+        raise HTTPException(status_code=502, detail="Scooter Service returned an HTTP error") from exc
     except (URLError, TimeoutError) as exc:
         raise HTTPException(status_code=503, detail="Scooter Service is unavailable") from exc
 
-    if not isinstance(scooter, dict) or scooter.get("id") != scooter_id:
+    if not isinstance(scooter, dict) or (expected_id is not None and scooter.get("id") != expected_id):
         raise HTTPException(status_code=502, detail="Scooter Service returned an invalid response")
     return scooter
 
