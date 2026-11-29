@@ -39,6 +39,8 @@ class InspectionCompleted:
     scooter_id: int
     job_id: int
     result: str
+    # Opis usterki z przeglądu (tylko przy damaged, pole opcjonalne).
+    damage_description: str | None = None
 
 
 def _event_id(event: Any) -> str:
@@ -83,9 +85,11 @@ def parse_inspection_completed(event: dict[str, Any]) -> InspectionCompleted | N
     result = event.get("result")
     if result not in INSPECTION_RESULTS:
         raise InvalidEventError("Field 'result' must be 'ok' or 'damaged'")
+    damage = event.get("damage_description")
     return InspectionCompleted(
         event_id=event_id,
         scooter_id=_positive_int(event, "scooter_id"),
         job_id=_positive_int(event, "job_id"),
         result=result,
+        damage_description=damage[:500] if isinstance(damage, str) and damage.strip() else None,
     )

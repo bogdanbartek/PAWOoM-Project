@@ -23,6 +23,7 @@ def test_create_insurance_uses_payment_and_policy_services(client, eureka_fake):
         "rate_percent": 8.0, "rental_amount": 270.0, "premium": 21.6, "deposit_amount": 200.0,
         "total_due": 491.6, "insured": INSURED, "status": "active",
         "deposit_status": "awaiting_payment", "inspection_job_id": None, "inspection_result": None,
+        "damage_description": None,
     }
     assert eureka_fake.calls == [
         ("PAYMENT-SERVICE", "/payments/5/details", "json", 3),

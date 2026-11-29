@@ -23,9 +23,13 @@ class MaintenanceCreate(BaseModel):
 
 
 class MaintenanceComplete(BaseModel):
-    """Treść `POST /jobs/{id}/complete`; `result` jest wymagany dla przeglądu."""
+    """Treść `POST /jobs/{id}/complete`.
+
+    Przegląd wymaga `result`; przy `damaged` obsługa musi opisać usterkę (`damage_description`).
+    """
 
     result: InspectionResult | None = None
+    damage_description: str | None = Field(default=None, max_length=500)
 
 
 class MaintenanceJob(BaseModel):
@@ -34,8 +38,9 @@ class MaintenanceJob(BaseModel):
     description: str
     type: JobType = "repair"
     status: MaintenanceStatus = "pending"
-    # Wynik przeglądu (tylko inspection).
+    # Wynik przeglądu (tylko inspection) i opis usterki wpisany przez obsługę (tylko damaged).
     result: InspectionResult | None = None
+    damage_description: str | None = None
     # Status hulajnogi po zakończeniu zlecenia, zwrócony przez flotę (np. maintenance).
     scooter_status_after: str | None = None
     # Zdarzenie ScooterReturned, z którego powstał przegląd (idempotencja).

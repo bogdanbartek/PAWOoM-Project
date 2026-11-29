@@ -91,8 +91,9 @@ def payment_completed(event_id="evt-pay-0001", payment_id=5, scooter_id=1, amoun
     }
 
 
-def inspection_completed(event_id="evt-insp-0001", scooter_id=1, job_id=11, result="ok"):
+def inspection_completed(event_id="evt-insp-0001", scooter_id=1, job_id=11, result="ok", damage_description=None):
     return {
         "event_id": event_id, "event_type": "InspectionCompleted",
         "scooter_id": scooter_id, "job_id": job_id, "result": result,
+        "damage_description": damage_description,
     }

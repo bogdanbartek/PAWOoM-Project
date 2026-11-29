@@ -69,6 +69,9 @@ def return_and_find_inspection(client, scooter_id) -> dict:
     return wait_until(pending_inspection, "zlecenie przeglądu po ScooterReturned")
 
 
-def inspect(client, job_id, result) -> dict:
+def inspect(client, job_id, result, damage_description=None) -> dict:
     ok(client.post(f"/api/jobs/{job_id}/start"))
-    return ok(client.post(f"/api/jobs/{job_id}/complete", json={"result": result}))
+    body = {"result": result}
+    if damage_description is not None:
+        body["damage_description"] = damage_description
+    return ok(client.post(f"/api/jobs/{job_id}/complete", json=body))

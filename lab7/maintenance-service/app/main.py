@@ -170,7 +170,8 @@ def create_app(eureka_client=None, event_broker=None) -> FastAPI:
     ) -> MaintenanceJob:
         """Reguła: można zakończyć tylko zlecenie w stanie `in_progress`.
 
-        Przegląd wymaga wyniku `ok` albo `damaged`; serwis i naprawa wyniku nie mają.
+        Przegląd wymaga wyniku `ok` albo `damaged`; przy `damaged` także opisu usterki.
+        Serwis i naprawa nie mają ani wyniku, ani opisu usterki.
         """
         store: JobStore = request.app.state.store
         job = _get_or_404(request, job_id)
@@ -180,14 +181,21 @@ def create_app(eureka_client=None, event_broker=None) -> FastAPI:
                 detail=f"Job cannot be completed from status '{job.status}' (must be 'in_progress')",
             )
         result = data.result if data is not None else None
+        damage = (data.damage_description or "").strip() if data is not None else ""
         if job.type == "inspection":
             if result is None:
                 raise HTTPException(status_code=422, detail="Inspection result is required ('ok' or 'damaged')")
+            if result == "damaged" and len(damage) < 3:
+                raise HTTPException(
+                    status_code=422, detail="Damage description is required for a damaged scooter (min. 3 characters)"
+                )
+            if result == "ok" and damage:
+                raise HTTPException(status_code=422, detail="Damage description is only allowed for a damaged scooter")
             if job.result is not None and job.result != result:
                 raise HTTPException(status_code=409, detail=f"Inspection result already recorded as '{job.result}'")
-            job = await _complete_inspection(request, job, result)
+            job = await _complete_inspection(request, job, result, damage or None)
         else:
-            if result is not None:
+            if result is not None or damage:
                 raise HTTPException(status_code=422, detail="Only inspections have a result")
             job = await _complete_service(request, job)
         return job
@@ -221,18 +229,24 @@ def create_app(eureka_client=None, event_broker=None) -> FastAPI:
 # ------------------------------------------------------------ logika zleceń
 
 
-async def _complete_inspection(request: Request, job: MaintenanceJob, result: str) -> MaintenanceJob:
+async def _complete_inspection(
+    request: Request, job: MaintenanceJob, result: str, damage: str | None
+) -> MaintenanceJob:
     store: JobStore = request.app.state.store
     # Krok 1: wynik przeglądu do floty (pomijany przy ponowieniu, jeśli już wykonany).
     if job.scooter_status_after is None:
         scooter = await _call_scooter(
             request, f"/scooters/{job.scooter_id}/inspection-result", method="POST", data={"result": result}
         )
-        job = _save(store, job.model_copy(update={"result": result, "scooter_status_after": scooter.get("status")}))
+        job = _save(store, job.model_copy(update={
+            "result": result, "damage_description": damage, "scooter_status_after": scooter.get("status"),
+        }))
 
     # Krok 2: zdarzenie dla ubezpieczeń (błąd brokera -> 503, zlecenie zostaje in_progress).
     if job.id not in store.published_inspections:
-        event = build_inspection_completed(job.id, job.scooter_id, result, job.scooter_status_after)
+        event = build_inspection_completed(
+            job.id, job.scooter_id, result, job.scooter_status_after, job.damage_description
+        )
         try:
             await run_in_threadpool(request.app.state.event_broker.publish, INSPECTION_ROUTING_KEY, event)
         except BrokerUnavailableError as exc:
@@ -244,14 +258,13 @@ async def _complete_inspection(request: Request, job: MaintenanceJob, result: st
         completed = job.model_copy(update={"status": "completed"})
         store.jobs[job.id] = completed
         if job.scooter_status_after == "maintenance":
-            reason = (
-                "Naprawa uszkodzeń stwierdzonych na przeglądzie"
-                if result == "damaged"
-                else "Serwis okresowy (limit wypożyczeń od ostatniego serwisu)"
-            )
+            if result == "damaged":
+                description = f"Naprawa po przeglądzie #{job.id}: {job.damage_description}"
+            else:
+                description = f"Serwis okresowy (limit wypożyczeń od ostatniego serwisu) #{job.id}"
             follow_up = MaintenanceJob(
                 id=store.next_id(), scooter_id=job.scooter_id, type="service",
-                description=f"{reason} #{job.id}", follow_up_of=job.id,
+                description=description[:500], follow_up_of=job.id,
             )
             store.jobs[follow_up.id] = follow_up
     return completed

@@ -115,3 +115,26 @@ def test_invalid_events_go_to_dead_letter_and_return_422(client, broker, routing
 def test_broker_outage_on_manual_consume_returns_503(client, broker):
     broker.down = True
     assert client.post("/insurances/payment-events/consume").json() == {"detail": "RabbitMQ broker is unavailable"}
+
+
+def test_retained_deposit_keeps_damage_description(client, broker):
+    insured_and_paid(client, broker)
+
+    broker.publish(INSPECTION_ROUTING_KEY, inspection_completed(result="damaged", damage_description="Pęknięta rama"))
+    broker.drain()
+
+    insurance = client.get("/insurances/1").json()
+    assert (insurance["deposit_status"], insurance["damage_description"]) == ("retained", "Pęknięta rama")
+
+
+def test_event_without_description_is_still_accepted(client, broker):
+    """Tolerant Reader: starszy producent bez pola damage_description."""
+    insured_and_paid(client, broker)
+    event = inspection_completed(result="damaged")
+    del event["damage_description"]
+
+    broker.publish(INSPECTION_ROUTING_KEY, event)
+    broker.drain()
+
+    insurance = client.get("/insurances/1").json()
+    assert (insurance["deposit_status"], insurance["damage_description"]) == ("retained", None)

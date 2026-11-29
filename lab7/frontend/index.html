@@ -59,6 +59,7 @@
   .hint { padding: 4px 16px; }
   #logpanel > summary { cursor: pointer; padding: 2px 0; }
   #logpanel h3 { gap: 10px; }
+  textarea.dmg { font: inherit; font-size: 13px; width: 100%; min-width: 220px; padding: 4px 6px; border: 1px solid #b8c2be; border-radius: 6px; margin-bottom: 4px; }
   pre { background: #fff; border: 1px solid var(--line); padding: 8px; max-height: 280px; overflow: auto; margin: 0; white-space: pre-wrap; }
   .subnav { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 10px; }
   .subnav button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
@@ -250,6 +251,7 @@ const STORAGE_KEY = 'lab7-rentals';
 
 let view = 'client', subtab = 'events', logRows = [], negTrace = null;
 let pricing = {}, chosen = { scooter: null, policy: null };
+const damageDrafts = {};   // id przeglądu -> wpisany opis usterki (jeszcze niewysłany)
 
 const $ = id => document.getElementById(id);
 const rid = () => 100000000 + Math.floor(Math.random() * 900000000);
@@ -472,7 +474,8 @@ async function renderRentals() {
       s.append(el('span', 'Polisa ' + i.policy_name + ' · wypożyczenie ' + zl(i.rental_amount) + ' · składka ' + zl(i.premium) + ' · kaucja ' + zl(i.deposit_amount) + ' '),
         pill(DEPOSIT[dep][0], DEPOSIT[dep][1]));
       card.append(s);
-      if (dep === 'retained') card.append(el('p', 'Przegląd #' + i.inspection_job_id + ' wykazał uszkodzenia, więc kaucja pokrywa naprawę.', 'small err'));
+      if (dep === 'retained') card.append(el('p', 'Przegląd #' + i.inspection_job_id + ' wykazał uszkodzenia' +
+        (i.damage_description ? ': „' + i.damage_description + '”' : '') + '. Kaucja pokrywa naprawę.', 'small err'));
     }
     if (dep === 'held' && scooter && scooter.status === 'rented') {
       const b = el('button', 'Zwróć hulajnogę', 'primary');
@@ -507,11 +510,26 @@ async function loadStaff() {
   for (const j of inspections) {
     const tr = el('tr'), actions = el('td');
     if (j.status === 'pending') actions.append(btn('Rozpocznij', () => act('Przegląd #' + j.id, 'POST', '/api/jobs/' + j.id + '/start')));
-    if (j.status === 'in_progress') actions.append(
-      btn('Sprawna', () => act('Przegląd #' + j.id + ': sprawna', 'POST', '/api/jobs/' + j.id + '/complete', { result: 'ok' })),
-      btn('Uszkodzona', () => act('Przegląd #' + j.id + ': uszkodzona', 'POST', '/api/jobs/' + j.id + '/complete', { result: 'damaged' }), 'danger'));
+    if (j.status === 'in_progress') {
+      // Opis usterki: wpisywany przed kliknięciem „Uszkodzona”; szkic przeżywa odświeżanie tabeli co 5 s.
+      const note = el('textarea');
+      note.rows = 2; note.maxLength = 500; note.className = 'dmg';
+      note.placeholder = 'Co jest nie tak? (wymagane przy „Uszkodzona”)';
+      note.value = damageDrafts[j.id] || '';
+      note.oninput = () => { damageDrafts[j.id] = note.value; };
+      const damaged = async () => {
+        const text = note.value.trim();
+        if (text.length < 3) { flashText('Przegląd #' + j.id + ': opisz usterkę (min. 3 znaki), zanim oznaczysz hulajnogę jako uszkodzoną.', false); note.focus(); return; }
+        const r = await act('Przegląd #' + j.id + ': uszkodzona', 'POST', '/api/jobs/' + j.id + '/complete', { result: 'damaged', damage_description: text });
+        if (r.ok) delete damageDrafts[j.id];
+      };
+      actions.append(note, el('br'),
+        btn('Sprawna', () => act('Przegląd #' + j.id + ': sprawna', 'POST', '/api/jobs/' + j.id + '/complete', { result: 'ok' })),
+        btn('Uszkodzona', damaged, 'danger'));
+    }
     const res = j.result ? pill(j.result === 'ok' ? 'sprawna' : 'uszkodzona', j.result === 'ok' ? 'p-ok' : 'p-err') : el('span', '–', 'muted');
     const resTd = el('td'); resTd.append(res);
+    if (j.damage_description) resTd.append(el('div', j.damage_description, 'small err'));
     if (j.scooter_status_after) resTd.append(el('div', '→ ' + (STATUS_PL[j.scooter_status_after] || j.scooter_status_after), 'muted small'));
     const st = el('td'); st.append(pill(JOB_PL[j.status], j.status === 'completed' ? 'p-ok' : j.status === 'in_progress' ? 'p-info' : 'p-warn'));
     tr.append(el('td', j.id), el('td', j.scooter_id), el('td', j.description), st, resTd, actions);
@@ -550,6 +568,7 @@ async function loadStaff() {
   else for (const i of ins.data.slice().reverse()) {
     const tr = el('tr'), st = el('td'), d = DEPOSIT[i.deposit_status] || [i.deposit_status, 'p-mute'];
     st.append(pill(d[0], d[1]));
+    if (i.damage_description) st.append(el('div', i.damage_description, 'small err'));
     const who = el('td'); who.append(el('div', i.insured.first_name + ' ' + i.insured.last_name), el('div', i.insured.email + ' · ' + i.insured.phone, 'muted small'));
     tr.append(el('td', i.id), who, el('td', i.scooter_id + ' (' + i.category + ')'), el('td', i.policy_name),
       el('td', zl(i.rental_amount)), el('td', zl(i.premium)), el('td', zl(i.deposit_amount)), st);
@@ -677,6 +696,8 @@ const NEG = [
     run: () => call('POST', '/api/jobs', { id: rid(), scooter_id: 1, description: 'Test', type: 'inspection' }) },
   { name: 'Zakończenie przeglądu bez wyniku', expect: 422, why: 'Przegląd wymaga wyniku ok albo damaged (od niego zależy kaucja).',
     run: async () => { const { job } = await returnedInspection(); await need('POST', '/api/jobs/' + job.id + '/start'); return call('POST', '/api/jobs/' + job.id + '/complete'); } },
+  { name: 'Uszkodzona hulajnoga bez opisu usterki', expect: 422, why: 'Przy wyniku damaged obsługa musi wpisać, co jest nie tak (min. 3 znaki).',
+    run: async () => { const { job } = await returnedInspection(); await need('POST', '/api/jobs/' + job.id + '/start'); return call('POST', '/api/jobs/' + job.id + '/complete', { result: 'damaged' }); } },
   { name: 'Zakończenie bez rozpoczęcia', expect: 409, why: 'Maszyna stanów: z pending można tylko wystartować.',
     run: async () => { const sid = await newScooter(), id = rid(); await need('POST', '/api/jobs', { id: id, scooter_id: sid, description: 'Test' }); return call('POST', '/api/jobs/' + id + '/complete'); } },
 
@@ -839,7 +860,8 @@ function init() {
     if (!$('auto').checked) return;
     loadInfra();
     if (view === 'client') renderRentals();   // lista hulajnóg bez migania wyboru
-    else if (view === 'staff') loadStaff();
+    // Nie przebudowujemy tabeli, gdy obsługa właśnie wpisuje opis usterki (kursor zostaje w polu).
+    else if (view === 'staff' && !(document.activeElement && document.activeElement.classList.contains('dmg'))) loadStaff();
   }, 5000);
 }
 

@@ -249,6 +249,7 @@ def _handle_inspection_event(store: InsuranceStore, event: dict) -> str:
             "deposit_status": "returned" if parsed.result == "ok" else "retained",
             "inspection_job_id": parsed.job_id,
             "inspection_result": parsed.result,
+            "damage_description": parsed.damage_description,
         })
         return "applied"
 

@@ -55,6 +55,8 @@ class Insurance(BaseModel):
     deposit_status: DepositStatus = "awaiting_payment"
     inspection_job_id: int | None = None
     inspection_result: str | None = None
+    # Opis usterki z przeglądu - uzasadnienie zatrzymania kaucji.
+    damage_description: str | None = None
 
 
 class InsuranceDetails(BaseModel):

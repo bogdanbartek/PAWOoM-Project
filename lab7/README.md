@@ -1538,6 +1538,8 @@ awaiting_payment --PaymentCompleted--> held --InspectionCompleted ok------> retu
         \--cancel (tylko przed płatnością)--> cancelled
 ```
 
+**Opis usterki.** Gdy przegląd kończy się wynikiem `damaged`, obsługa wpisuje, co jest nie tak (`damage_description`, 3–500 znaków; bez opisu 422). Opis zostaje na zleceniu przeglądu, trafia do opisu automatycznego zlecenia naprawy („Naprawa po przeglądzie #N: …”) i w zdarzeniu `InspectionCompleted` do Insurance, gdzie uzasadnia zatrzymanie kaucji (klient widzi go w GUI).
+
 ## 43. Kontrakt API (nowe i zmienione endpointy, ścieżki przez bramkę)
 
 | Endpoint | Usługa | Opis | Kody |
@@ -1557,7 +1559,7 @@ awaiting_payment --PaymentCompleted--> held --InspectionCompleted ok------> retu
 | `GET /api/insurances?scooter_id=&payment_id=&deposit_status=` | Insurance | lista z filtrami | 200 |
 | `POST /api/insurances/{id}/cancel` | Insurance | tylko przed płatnością | 200, 404, 409 |
 | `POST /api/jobs` `{id, scooter_id, description, type: service/repair}` | Maintenance | ręczne zlecenie (przeglądu nie można) | 201, 404, 409, 422 |
-| `POST /api/jobs/{id}/complete` `{result}` | Maintenance | przegląd wymaga `ok`/`damaged` | 200, 404, 409, 422, 503 |
+| `POST /api/jobs/{id}/complete` `{result, damage_description}` | Maintenance | przegląd wymaga `ok`/`damaged`; przy `damaged` obsługa musi opisać usterkę (3–500 znaków), przy `ok` opisu nie podaje się | 200, 404, 409, 422, 503 |
 | `GET /api/jobs?type=&status=&scooter_id=` | Maintenance | lista dla panelu obsługi | 200, 422 |
 
 `GET /api/coverage` i rekordy pokrycia z LAB5 usunięto: składka jest polem ubezpieczenia. Endpointy `/consume` zostały do diagnostyki (patrz sekcja 45). Bramka ma limit odpowiedzi 10 s, bo zawarcie ubezpieczenia to dwa kolejne wywołania po 3 s.
@@ -1568,7 +1570,7 @@ awaiting_payment --PaymentCompleted--> held --InspectionCompleted ok------> retu
 |---|---|---|---|---|
 | `PaymentCompleted` (+ `rental_days`, `category`) | `payment.completed` | Payment | Scooter (`scooter.payment-events`), Insurance (`insurance.payment-events`) | statystyki płatności; kaucja `held` |
 | `ScooterReturned` | `scooter.returned` | Scooter | Maintenance (`maintenance.scooter-events`) | zlecenie przeglądu |
-| `InspectionCompleted` | `maintenance.inspection.completed` | Maintenance | Insurance (`insurance.inspection-events`) | kaucja `returned` / `retained` |
+| `InspectionCompleted` (+ `damage_description`) | `maintenance.inspection.completed` | Maintenance | Insurance (`insurance.inspection-events`) | kaucja `returned` / `retained`; opis usterki zapisany przy ubezpieczeniu jako uzasadnienie zatrzymania kaucji |
 
 ```mermaid
 sequenceDiagram
@@ -1591,7 +1593,7 @@ sequenceDiagram
     K->>S: POST /scooters/{id}/return
     S-)R: ScooterReturned
     R-)M: zlecenie przeglądu
-    Note over M: obsługa: start, complete {result}
+    Note over M: obsługa: start, complete {result, damage_description}
     M->>S: POST /scooters/{id}/inspection-result
     M-)R: InspectionCompleted
     R-)I: kaucja returned / retained
@@ -1618,7 +1620,7 @@ docker compose ps
 # po ok. 1–1,5 min (rejestr Eureki): aplikacja http://127.0.0.1:8090
 ```
 
-W przeglądarce: **Klient** (wybór hulajnogi → dni → polisa → dane → „Zapłać i jedź” → „Zwróć hulajnogę” → status kaucji), **Obsługa** (przeglądy „Sprawna”/„Uszkodzona”, serwis, flota z licznikiem do serwisu, kaucje, katalog polis), **Panel techniczny** (ręczne `/consume`, dowolne zapytanie API, testy negatywne). Jak w LAB6, w każdym widoku górny pasek pokazuje plakietki stanu (bramka, usługi w Eurece, kolejki RabbitMQ z liczbą konsumentów i DLQ), a na dole strony jest „Wynik ostatniej akcji” i „Log zapytań” (z X-Cache i X-Gateway; opcjonalnie także odświeżanie w tle). Hulajnogi dodaje się w widoku Obsługa.
+W przeglądarce: **Klient** (wybór hulajnogi → dni → polisa → dane → „Zapłać i jedź” → „Zwróć hulajnogę” → status kaucji i, przy zatrzymaniu, opis usterki), **Obsługa** (przeglądy „Sprawna”/„Uszkodzona” z polem „Co jest nie tak?”, serwis, flota z licznikiem do serwisu, kaucje, katalog polis), **Panel techniczny** (ręczne `/consume`, dowolne zapytanie API, testy negatywne). Jak w LAB6, w każdym widoku górny pasek pokazuje plakietki stanu (bramka, usługi w Eurece, kolejki RabbitMQ z liczbą konsumentów i DLQ), a na dole strony jest „Wynik ostatniej akcji” i „Log zapytań” (z X-Cache i X-Gateway; opcjonalnie także odświeżanie w tle). Hulajnogi dodaje się w widoku Obsługa.
 
 **Testy jednostkowe** (bez sieci; atrapy Eureki i `InMemoryEventBroker`), w każdej usłudze `python -m pytest tests -q`:
 
@@ -1627,12 +1629,12 @@ W przeglądarce: **Klient** (wybór hulajnogi → dni → polisa → dane → �
 | scooter-service | 55 passed (w tym 5 testów konsumenta w tle i DLQ na atrapie kanału) |
 | payment-service | 31 passed |
 | policy-service | 23 passed |
-| insurance-service | 36 passed |
-| maintenance-service | 32 passed |
+| insurance-service | 38 passed |
+| maintenance-service | 39 passed |
 
 **Testy integracyjne** przez bramkę kontenerów (`python -m pytest tests/integration -q`): **11 passed**. Obejmują pełny przepływ klienta (kaucja zwrócona), uszkodzoną hulajnogę (kaucja zatrzymana, serwis, powrót do floty), serwis okresowy po 3 wypożyczeniach, zepsute zdarzenie w `pawoom.dead-letter` i sfałszowany duplikat `InspectionCompleted`. Testy czekają na skutek zdarzeń, bo konsumpcja działa w tle.
 
-**Testy negatywne w GUI:** 21 z 21 zgodnych z oczekiwanym kodem (uruchomione na działającym systemie 2026-11-29).
+**Testy negatywne w GUI:** 22 z 22 zgodnych z oczekiwanym kodem, w tym „uszkodzona hulajnoga bez opisu usterki” → 422 (uruchomione na działającym systemie 2026-11-29).
 
 **Uwaga z weryfikacji.** Po nagłym zamknięciu Docker Desktop kontener RabbitMQ nie wystartował (`Error when reading /var/lib/rabbitmq/.erlang.cookie: eacces` w logu). Pomogło `docker compose rm -sfv rabbitmq` i `docker compose up -d`, czyli nowy kontener z nowym anonimowym wolumenem; dane floty na `scooter_data` zostają.
 

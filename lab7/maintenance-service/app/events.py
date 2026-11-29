@@ -45,13 +45,16 @@ def parse_scooter_returned(event: dict[str, Any]) -> ScooterReturned | None:
     return ScooterReturned(event_id, scooter_id, serial if isinstance(serial, str) else None)
 
 
-def build_inspection_completed(job_id: int, scooter_id: int, result: str, scooter_status: str | None) -> dict:
+def build_inspection_completed(job_id: int, scooter_id: int, result: str, scooter_status: str | None,
+                               damage_description: str | None = None) -> dict:
     return {
         "event_id": f"evt-{uuid.uuid4().hex[:12]}",
         "event_type": INSPECTION_EVENT_TYPE,
         "job_id": job_id,
         "scooter_id": scooter_id,
         "result": result,
+        # Opis usterki z przeglądu (tylko przy damaged); konsument może go pominąć (Tolerant Reader).
+        "damage_description": damage_description,
         "scooter_status": scooter_status,
         "occurred_at": datetime.now(timezone.utc).isoformat(),
     }

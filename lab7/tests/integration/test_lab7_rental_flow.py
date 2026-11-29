@@ -47,14 +47,16 @@ def test_damaged_scooter_keeps_deposit_and_goes_to_service(client):
     insurance = rent(client, scooter["id"], days=1)["insurance"]
 
     job = return_and_find_inspection(client, scooter["id"])
-    completed = inspect(client, job["id"], "damaged")
+    completed = inspect(client, job["id"], "damaged", "Pęknięty błotnik")
 
-    assert completed["scooter_status_after"] == "maintenance"
+    assert (completed["scooter_status_after"], completed["damage_description"]) == ("maintenance", "Pęknięty błotnik")
     wait_until(lambda: deposit_status(client, insurance["id"]) == "retained", "kaucja retained")
+    assert client.get(f"/api/insurances/{insurance['id']}").json()["damage_description"] == "Pęknięty błotnik"
     assert client.post(f"/api/scooters/{scooter['id']}/rent").status_code == 409
 
     service = ok(client.get(f"/api/jobs?type=service&scooter_id={scooter['id']}"))[0]
     assert service["follow_up_of"] == job["id"]
+    assert service["description"] == f"Naprawa po przeglądzie #{job['id']}: Pęknięty błotnik"
     ok(client.post(f"/api/jobs/{service['id']}/start"))
     done = ok(client.post(f"/api/jobs/{service['id']}/complete"))
 
