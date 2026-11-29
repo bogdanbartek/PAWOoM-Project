@@ -11,7 +11,7 @@ from tests.conftest import FakeEurekaClient, payment_body
 def test_pay_publishes_payment_completed_event(client, broker, eureka_fake):
     broker.bind_queue("scooter.payment-events", ROUTING_KEY)  # jak konsument w lifespan
     eureka_fake.response = {**eureka_fake.response, "id": 3}
-    created = client.post("/payments", json=payment_body(payment_id=7, scooter_id=3, amount=15.5))
+    created = client.post("/payments", json=payment_body(payment_id=7, scooter_id=3, rental_days=3))
     assert created.status_code == 201
     assert broker.published == []  # utworzenie płatności niczego nie publikuje
 
@@ -22,10 +22,14 @@ def test_pay_publishes_payment_completed_event(client, broker, eureka_fake):
     assert len(broker.published) == 1
     routing_key, event = broker.published[0]
     assert routing_key == "payment.completed"
-    assert set(event) == {"event_id", "event_type", "payment_id", "scooter_id", "amount", "occurred_at"}
+    assert set(event) == {
+        "event_id", "event_type", "payment_id", "scooter_id", "amount",
+        "rental_days", "category", "occurred_at",
+    }
     assert event["event_type"] == "PaymentCompleted"
     assert event["event_id"].startswith("evt-")
-    assert (event["payment_id"], event["scooter_id"], event["amount"]) == (7, 3, 15.5)
+    assert (event["payment_id"], event["scooter_id"], event["amount"]) == (7, 3, 180.0)
+    assert (event["rental_days"], event["category"]) == (3, "B")
     assert datetime.fromisoformat(event["occurred_at"]).utcoffset().total_seconds() == 0  # ISO 8601 UTC
     # Wiadomość trafiła do kolejki związanej kluczem routingu.
     assert list(broker._queues["scooter.payment-events"]) == [event]
@@ -39,7 +43,7 @@ def test_rejected_operations_do_not_publish(client, broker, eureka_fake):
     already_paid = client.post("/payments/1/pay")  # 409 - reguła pending -> paid
     missing = client.post("/payments/999/pay")  # 404
     invalid = client.post("/payments/abc/pay")  # 422
-    invalid_body = client.post("/payments", json={"id": 2, "scooter_id": 1, "amount": 0})  # 422
+    invalid_body = client.post("/payments", json={"id": 2, "scooter_id": 1, "rental_days": 0})  # 422
 
     assert already_paid.status_code == 409
     assert missing.status_code == 404

@@ -4,7 +4,15 @@ from fastapi.testclient import TestClient
 from app.main import create_app
 from app.messaging import InMemoryEventBroker
 
-SCOOTER = {"id": 1, "name": "Hulajnoga 1", "model": "Xiaomi Mi 4 Pro", "status": "available"}
+SCOOTER = {
+    "id": 1, "serial_number": "XMI-4PRO-0001", "name": "Hulajnoga 1", "model": "Xiaomi Mi 4 Pro",
+    "category": "B", "status": "available", "rentals_since_service": 0,
+}
+# Płatność z payment_body(): kategoria B (60 zł/dzień) × 2 dni = 120 zł.
+PAYMENT_1 = {
+    "id": 1, "scooter_id": 1, "category": "B", "rental_days": 2,
+    "daily_rate": 60.0, "amount": 120.0, "status": "pending",
+}
 
 
 class FakeEurekaClient:
@@ -51,5 +59,5 @@ def client(eureka_fake, broker):
         yield test_client
 
 
-def payment_body(payment_id=1, scooter_id=1, amount=12.5):
-    return {"id": payment_id, "scooter_id": scooter_id, "amount": amount}
+def payment_body(payment_id=1, scooter_id=1, rental_days=2):
+    return {"id": payment_id, "scooter_id": scooter_id, "rental_days": rental_days}

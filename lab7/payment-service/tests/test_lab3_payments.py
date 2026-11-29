@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 
 from app.main import create_app
 from app.messaging import InMemoryEventBroker
-from tests.conftest import SCOOTER, FakeEurekaClient, payment_body
+from tests.conftest import PAYMENT_1, SCOOTER, FakeEurekaClient, payment_body
 
 
 def run(fake, method, path, **kwargs):
@@ -31,7 +31,7 @@ def test_create_payment_discovers_scooter_service_by_name():
     response, _, payments = run(fake, "POST", "/payments", json=payment_body())
 
     assert response.status_code == 201
-    assert response.json() == {"id": 1, "scooter_id": 1, "amount": 12.5, "status": "pending"}
+    assert response.json() == PAYMENT_1
     assert fake.calls == [("SCOOTER-SERVICE", "/scooters/1", "json", 3)]
     assert payments == [response.json()]
     assert fake.starts == fake.stops == 1
@@ -88,7 +88,7 @@ def test_invalid_dependency_response_maps_to_502():
 def test_invalid_body_returns_422_without_calling_dependency():
     fake = FakeEurekaClient()
 
-    response, _, payments = run(fake, "POST", "/payments", json={"id": 1, "scooter_id": 1, "amount": -5})
+    response, _, payments = run(fake, "POST", "/payments", json={"id": 1, "scooter_id": 1, "rental_days": 0})
 
     assert response.status_code == 422
     assert fake.calls == []
@@ -96,13 +96,13 @@ def test_invalid_body_returns_422_without_calling_dependency():
 
 
 def test_duplicate_payment_returns_409_and_keeps_original(client, eureka_fake):
-    assert client.post("/payments", json=payment_body(amount=10)).status_code == 201
+    assert client.post("/payments", json=payment_body(rental_days=1)).status_code == 201
 
-    duplicate = client.post("/payments", json=payment_body(amount=99))
+    duplicate = client.post("/payments", json=payment_body(rental_days=5))
 
     assert duplicate.status_code == 409
     assert duplicate.json() == {"detail": "Payment with this ID already exists"}
-    assert client.get("/payments/1").json()["amount"] == 10
+    assert client.get("/payments/1").json()["amount"] == 60.0
     assert len(eureka_fake.calls) == 1  # duplikat odrzucony przed wywołaniem zależności
 
 
@@ -136,7 +136,7 @@ def test_payment_details_reads_current_scooter_from_dependency(client, eureka_fa
 
     assert response.status_code == 200
     assert response.json() == {
-        "payment": {"id": 1, "scooter_id": 1, "amount": 12.5, "status": "pending"},
+        "payment": PAYMENT_1,
         "scooter": {**SCOOTER, "status": "rented"},
     }
     assert eureka_fake.calls[-1] == ("SCOOTER-SERVICE", "/scooters/1", "json", 3)

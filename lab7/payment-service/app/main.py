@@ -1,6 +1,6 @@
 """Payment Service (LAB3) - druga usługa systemu wypożyczalni hulajnóg.
 
-Właściciel danych: płatności (`id`, `scooter_id`, `amount`, `status`).
+Właściciel danych: płatności (`id`, `scooter_id`, `rental_days`, `amount`, `status`) i cennik.
 Danych hulajnóg NIE przechowuje - pyta o nie SCOOTER-SERVICE przez Eurekę.
 """
 import uuid
@@ -12,7 +12,8 @@ from fastapi import FastAPI, HTTPException, Request
 
 from app.eureka import create_eureka_client
 from app.messaging import BrokerUnavailableError, RabbitEventBroker
-from app.models import Payment, PaymentCreate, PaymentDetails
+from app.models import Payment, PaymentCreate, PaymentDetails, Pricing, PricingEntry
+from app.pricing import DAILY_RATES, UnknownCategoryError, daily_rate, quote
 
 SERVICE_NAME = "Payment Service"
 EUREKA_APP_NAME = "PAYMENT-SERVICE"
@@ -52,13 +53,18 @@ def create_app(eureka_client=None, event_broker=None) -> FastAPI:
     app = FastAPI(
         title=SERVICE_NAME,
         description="Student microservice for scooter rental payments",
-        version="0.1.0",
+        version="0.7.0",
         lifespan=lifespan,
     )
 
     @app.get("/health")
     async def health() -> dict[str, str]:
         return {"status": "ok", "service": SERVICE_NAME}
+
+    @app.get("/payments/pricing", response_model=Pricing)
+    async def pricing() -> Pricing:
+        """LAB7: cennik (stawka dzienna wg kategorii). Trasa przed /payments/{payment_id}."""
+        return Pricing(rates=[PricingEntry(category=c, daily_rate=r) for c, r in DAILY_RATES.items()])
 
     @app.get("/payments", response_model=list[Payment])
     async def list_payments(request: Request) -> list[Payment]:
@@ -75,9 +81,25 @@ def create_app(eureka_client=None, event_broker=None) -> FastAPI:
             raise HTTPException(status_code=409, detail="Payment with this ID already exists")
 
         # Płatność powstaje tylko dla hulajnogi, której istnienie potwierdziła usługa floty.
-        await _fetch_scooter(request, data.scooter_id)
+        scooter = await _fetch_scooter(request, data.scooter_id)
+        # LAB7: wypożyczyć (i zapłacić) można tylko dostępną hulajnogę.
+        if scooter.get("status") != "available":
+            raise HTTPException(status_code=409, detail="Scooter is not available for rental")
+        # LAB7: kwota = dni × stawka dzienna kategorii hulajnogi.
+        try:
+            rate = daily_rate(scooter.get("category"))
+        except UnknownCategoryError as exc:
+            raise HTTPException(
+                status_code=502, detail="Scooter Service returned an unknown category"
+            ) from exc
 
-        payment = Payment(**data.model_dump(), status="pending")
+        payment = Payment(
+            **data.model_dump(),
+            category=scooter["category"],
+            daily_rate=rate,
+            amount=quote(scooter["category"], data.rental_days),
+            status="pending",
+        )
         payments[payment.id] = payment
         return payment
 
@@ -95,6 +117,9 @@ def create_app(eureka_client=None, event_broker=None) -> FastAPI:
             "payment_id": paid.id,
             "scooter_id": paid.scooter_id,
             "amount": paid.amount,
+            # LAB7: nowe pola (konsumenci z Tolerant Reader mogą je pominąć).
+            "rental_days": paid.rental_days,
+            "category": paid.category,
             "occurred_at": datetime.now(timezone.utc).isoformat(),
         }
         try:
