@@ -1,18 +1,46 @@
+import io
+import json
+
 import pytest
 from fastapi.testclient import TestClient
+from urllib.error import HTTPError
 
 from app.main import create_app
 from app.messaging import InMemoryEventBroker
 
-SCOOTER = {"id": 1, "name": "Hulajnoga 1", "model": "Xiaomi Mi 4 Pro", "status": "available"}
+SCOOTER = {
+    "id": 1, "serial_number": "SEG-2024-0001", "name": "Hulajnoga 1", "model": "Segway Ninebot",
+    "category": "A", "status": "available", "rentals_since_service": 0,
+}
+# Wypożyczenie: kategoria A (90 zł/dzień) × 3 dni = 270 zł.
+PAYMENT = {
+    "id": 5, "scooter_id": 1, "category": "A", "rental_days": 3,
+    "daily_rate": 90.0, "amount": 270.0, "status": "pending",
+}
+# Wycena polisy Komfort (8%): składka 21.60 zł, kaucja dla kategorii A 200 zł.
+QUOTE = {
+    "policy_id": 2, "policy_name": "Komfort", "provider": "Mobilna Ochrona TU S.A.",
+    "category": "A", "amount": 270.0, "rate_percent": 8.0, "premium": 21.6, "deposit": 200.0,
+}
+INSURED = {"first_name": "Jan", "last_name": "Kowalski", "email": "jan.kowalski@example.com", "phone": "+48 600 100 200"}
+
+
+def http_error(code, detail="error"):
+    body = io.BytesIO(json.dumps({"detail": detail}).encode())
+    return HTTPError("http://dependency", code, "error", {}, body)
 
 
 class FakeEurekaClient:
-    """Zamiennik klienta Eureka: bez rejestru i bez sieci."""
+    """Zamiennik klienta Eureka: odpowiedzi zależą od nazwy usługi (PAYMENT-SERVICE, POLICY-SERVICE).
 
-    def __init__(self, response=None, error=None):
-        self.response = response if response is not None else dict(SCOOTER)
-        self.error = error
+    `responses[service]` to odpowiedź albo wyjątek do rzucenia. Zapisuje wywołania.
+    """
+
+    def __init__(self):
+        self.responses = {
+            "PAYMENT-SERVICE": {"payment": dict(PAYMENT), "scooter": dict(SCOOTER)},
+            "POLICY-SERVICE": dict(QUOTE),
+        }
         self.calls = []
         self.starts = 0
         self.stops = 0
@@ -25,9 +53,13 @@ class FakeEurekaClient:
 
     async def do_service(self, service_name, path, return_type=None, timeout=None):
         self.calls.append((service_name, path, return_type, timeout))
-        if self.error is not None:
-            raise self.error
-        return self.response
+        response = self.responses[service_name]
+        if isinstance(response, Exception):
+            raise response
+        return response
+
+    def set_payment(self, **changes):
+        self.responses["PAYMENT-SERVICE"]["payment"].update(changes)
 
 
 @pytest.fixture
@@ -37,7 +69,7 @@ def eureka_fake():
 
 @pytest.fixture
 def broker():
-    """LAB5: broker w pamięci - testy nie łączą się z RabbitMQ."""
+    """Broker w pamięci - testy nie łączą się z RabbitMQ."""
     return InMemoryEventBroker()
 
 
@@ -47,5 +79,20 @@ def client(eureka_fake, broker):
         yield test_client
 
 
-def insurance_body(insurance_id=1, scooter_id=1, rate_percent=5.0):
-    return {"id": insurance_id, "scooter_id": scooter_id, "rate_percent": rate_percent}
+def insurance_body(insurance_id=1, payment_id=5, policy_id=2, **insured):
+    return {"id": insurance_id, "payment_id": payment_id, "policy_id": policy_id, "insured": {**INSURED, **insured}}
+
+
+def payment_completed(event_id="evt-pay-0001", payment_id=5, scooter_id=1, amount=270.0, **extra):
+    return {
+        "event_id": event_id, "event_type": "PaymentCompleted", "payment_id": payment_id,
+        "scooter_id": scooter_id, "amount": amount, "rental_days": 3, "category": "A",
+        "occurred_at": "2026-11-29T10:00:00+00:00", **extra,
+    }
+
+
+def inspection_completed(event_id="evt-insp-0001", scooter_id=1, job_id=11, result="ok"):
+    return {
+        "event_id": event_id, "event_type": "InspectionCompleted",
+        "scooter_id": scooter_id, "job_id": job_id, "result": result,
+    }

@@ -1,42 +1,64 @@
-"""Modele Pydantic (kontrakt API) usługi ubezpieczeń."""
+"""Modele Pydantic (kontrakt API) usługi ubezpieczeń.
+
+LAB7: ubezpieczenie dotyczy konkretnego wypożyczenia (płatności). Warunki (stawka, kaucja)
+pochodzą z polisy w katalogu POLICY-SERVICE, a kaucja wraca do klienta po przeglądzie
+hulajnogi w MAINTENANCE-SERVICE.
+"""
 from typing import Literal
 
 from pydantic import BaseModel, Field
 
 InsuranceStatus = Literal["active", "cancelled"]
+# awaiting_payment -> held (po PaymentCompleted) -> returned / retained (po InspectionCompleted)
+# awaiting_payment -> cancelled (anulowanie przed płatnością)
+DepositStatus = Literal["awaiting_payment", "held", "returned", "retained", "cancelled"]
+
+EMAIL_PATTERN = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
+PHONE_PATTERN = r"^\+?[0-9 ]{9,15}$"
+
+
+class InsuredPerson(BaseModel):
+    """Osoba ubezpieczająca - jej kaucję usługa przechowuje do przeglądu hulajnogi."""
+
+    first_name: str = Field(min_length=1, max_length=50)
+    last_name: str = Field(min_length=1, max_length=50)
+    email: str = Field(max_length=254, pattern=EMAIL_PATTERN)
+    phone: str = Field(pattern=PHONE_PATTERN)
 
 
 class InsuranceCreate(BaseModel):
     id: int = Field(gt=0)
-    # Tylko odniesienie do hulajnogi - jej dane należą do Scooter Rental Service.
-    scooter_id: int = Field(gt=0)
-    # Stawka składki w procentach kwoty płatności (np. 5 = 5%); używana przy tworzeniu pokrycia.
-    rate_percent: float = Field(gt=0, le=100, description="Składka w % kwoty płatności")
+    # Wypożyczenie (płatność w PAYMENT-SERVICE) - z niego pochodzi hulajnoga, kategoria i kwota.
+    payment_id: int = Field(gt=0)
+    # Polisa z katalogu POLICY-SERVICE.
+    policy_id: int = Field(gt=0)
+    insured: InsuredPerson
 
 
 class Insurance(BaseModel):
     id: int
+    payment_id: int
     scooter_id: int
+    category: str
+    # Kopia warunków z chwili zawarcia: późniejsza zmiana katalogu nie zmienia umowy.
+    policy_id: int
+    policy_name: str
+    provider: str
     rate_percent: float
+    rental_amount: float
+    premium: float
+    deposit_amount: float
+    # Do zapłaty przez klienta: wypożyczenie + składka + kaucja.
+    total_due: float
+    insured: InsuredPerson
     status: InsuranceStatus = "active"
+    deposit_status: DepositStatus = "awaiting_payment"
+    inspection_job_id: int | None = None
+    inspection_result: str | None = None
 
 
 class InsuranceDetails(BaseModel):
     insurance: Insurance
-    # Aktualne dane hulajnogi pobrane z SCOOTER-SERVICE w chwili żądania (nie kopia).
+    # Aktualne dane płatności i hulajnogi pobrane z PAYMENT-SERVICE w chwili żądania.
+    payment: dict
     scooter: dict
-
-
-class CoverageRecord(BaseModel):
-    """Rekord pokrycia ubezpieczeniowego tworzony automatycznie z zdarzenia PaymentCompleted.
-
-    Powstaje tylko dla hulajnogi z aktywną polisą; `insurance_id` wskazuje tę polisę.
-    """
-    insurance_id: int
-    scooter_id: int
-    payment_id: int
-    # Stawka polisy w chwili odbioru zdarzenia (kopia, żeby rekord był czytelny sam w sobie).
-    rate_percent: float
-    # Składka w PLN = kwota płatności × rate_percent / 100 — wyliczana automatycznie.
-    premium: float
-    payments_covered: int = 1
