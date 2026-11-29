@@ -19,7 +19,7 @@ PAYMENT = {
 }
 # Wycena polisy Komfort (8%): składka 21.60 zł, kaucja dla kategorii A 200 zł.
 QUOTE = {
-    "policy_id": 2, "policy_name": "Komfort", "provider": "Mobilna Ochrona TU S.A.",
+    "policy_id": 2, "policy_name": "Komfort", "provider": "ZGON – Zintegrowana Gwarancja Ochrony Niefortunnej",
     "category": "A", "amount": 270.0, "rate_percent": 8.0, "premium": 21.6, "deposit": 200.0,
 }
 INSURED = {"first_name": "Jan", "last_name": "Kowalski", "email": "jan.kowalski@example.com", "phone": "+48 600 100 200"}

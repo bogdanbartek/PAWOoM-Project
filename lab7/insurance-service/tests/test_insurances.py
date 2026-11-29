@@ -19,7 +19,7 @@ def test_create_insurance_uses_payment_and_policy_services(client, eureka_fake):
     assert response.status_code == 201
     assert response.json() == {
         "id": 1, "payment_id": 5, "scooter_id": 1, "category": "A",
-        "policy_id": 2, "policy_name": "Komfort", "provider": "Mobilna Ochrona TU S.A.",
+        "policy_id": 2, "policy_name": "Komfort", "provider": "ZGON – Zintegrowana Gwarancja Ochrony Niefortunnej",
         "rate_percent": 8.0, "rental_amount": 270.0, "premium": 21.6, "deposit_amount": 200.0,
         "total_due": 491.6, "insured": INSURED, "status": "active",
         "deposit_status": "awaiting_payment", "inspection_job_id": None, "inspection_result": None,

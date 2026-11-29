@@ -32,7 +32,7 @@ def test_quote_computes_premium_and_deposit_for_category(client):
 
     assert response.status_code == 200
     assert response.json() == {
-        "policy_id": 2, "policy_name": "Komfort", "provider": "Mobilna Ochrona TU S.A.",
+        "policy_id": 2, "policy_name": "Komfort", "provider": "ZGON – Zintegrowana Gwarancja Ochrony Niefortunnej",
         "category": "A", "amount": 270.0, "rate_percent": 8.0, "premium": 21.6, "deposit": 200.0,
     }
 

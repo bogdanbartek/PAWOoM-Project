@@ -5,7 +5,7 @@ je udostępnia, a pozostałe usługi traktują ją jak system zewnętrzny.
 """
 from app.models import Deposits, Policy
 
-PROVIDER = "Mobilna Ochrona TU S.A."
+PROVIDER = "ZGON – Zintegrowana Gwarancja Ochrony Niefortunnej"
 
 
 def initial_policies() -> dict[int, Policy]:

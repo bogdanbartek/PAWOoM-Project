@@ -1514,7 +1514,7 @@ Po obronie LAB6 ustaliliśmy z prowadzącym rozszerzenie domeny: identyfikację 
 | Payment Service | Oscar Borowiec (131409) | okres wypożyczenia w dniach, kwota = dni × stawka kategorii, `GET /payments/pricing` |
 | Insurance Service | Bartłomiej Bogdan (131407) | ubezpieczenie **wypożyczenia** (płatności) z danymi osoby i kaucją; warunki z Policy Service |
 | Maintenance Service | Bartłomiej Bogdan (131407) | przegląd po zwrocie tworzony ze zdarzenia, wynik `ok`/`damaged`, automatyczny serwis, zdarzenie `InspectionCompleted` |
-| **Policy Service (nowa)** | Bartłomiej Bogdan (131407) | katalog polis fikcyjnego ubezpieczyciela „Mobilna Ochrona TU S.A.”: warunki, stawka, kaucje dla kategorii, wycena |
+| **Policy Service (nowa)** | Bartłomiej Bogdan (131407) | katalog polis fikcyjnego ubezpieczyciela „ZGON – Zintegrowana Gwarancja Ochrony Niefortunnej”: warunki, stawka, kaucje dla kategorii, wycena |
 | wspólne (`messaging.py`, compose, GUI) | obaj autorzy | konsument zdarzeń w tle, kolejka martwych wiadomości, frontend w kontenerze |
 
 ## 42. Model domeny i reguły biznesowe

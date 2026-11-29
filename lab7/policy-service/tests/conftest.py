@@ -37,7 +37,7 @@ def client(eureka_fake):
 def policy_body(policy_id=10, **overrides):
     body = {
         "id": policy_id,
-        "provider": "Mobilna Ochrona TU S.A.",
+        "provider": "ZGON – Zintegrowana Gwarancja Ochrony Niefortunnej",
         "name": "Testowa",
         "conditions": "Uszkodzenia podczas jazdy.",
         "rate_percent": 6.5,
