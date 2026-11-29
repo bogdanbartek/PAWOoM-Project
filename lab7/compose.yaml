@@ -1,9 +1,15 @@
-# LAB6: cały system wypożyczalni hulajnóg w kontenerach, jednym poleceniem:
+# LAB7: cały system wypożyczalni hulajnóg w kontenerach, jednym poleceniem:
 #   docker compose up --build -d
 #
-# Na hoście publikowane są TYLKO: bramka (127.0.0.1:8080) oraz panele diagnostyczne
-# Eureki (127.0.0.1:8761) i RabbitMQ (127.0.0.1:15672). Usługi, Redis i port AMQP są dostępne
-# wyłącznie wewnątrz sieci Compose (expose), pod nazwami DNS równymi nazwom usług poniżej.
+# Na hoście publikowane są TYLKO: aplikacja w przeglądarce (127.0.0.1:8090), bramka (127.0.0.1:8080)
+# oraz panele diagnostyczne Eureki (127.0.0.1:8761) i RabbitMQ (127.0.0.1:15672). Usługi, Redis
+# i port AMQP są dostępne wyłącznie wewnątrz sieci Compose (expose), pod nazwami DNS równymi nazwom
+# usług poniżej.
+#
+# Kolejność startu: konsument zdarzeń przed producentem (kolejka musi istnieć przed publikacją):
+#   policy -> insurance -> maintenance -> scooter -> payment -> api-gateway -> frontend
+name: lab7
+
 services:
   eureka:
     build:
@@ -37,15 +43,90 @@ services:
       RABBITMQ_DEFAULT_USER: guest
       RABBITMQ_DEFAULT_PASS: guest
     healthcheck:
-      # check_port_connectivity sprawdza, że listener AMQP (5672) naprawdę przyjmuje połączenia.
-      # Samo `rabbitmq-diagnostics ping` potwierdza tylko, że węzeł Erlanga żyje: usługi startowały
-      # kilka sekund przed otwarciem portu AMQP, nie powiązały kolejek z exchange'em, a zdarzenia
-      # z /pay były gubione (`routed: false`).
+      # check_port_connectivity: listener AMQP (5672) naprawdę przyjmuje połączenia (wniosek z LAB6).
       test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
       interval: 10s
       timeout: 10s
       retries: 10
       start_period: 20s
+
+  # LAB7 - usługa 5: katalog polis zewnętrznego ubezpieczyciela (bez RabbitMQ i bez zależności HTTP).
+  policy-service:
+    build:
+      context: ./policy-service
+    expose:
+      - "8105"
+    environment:
+      SERVICE_NAME: POLICY-SERVICE
+      SERVICE_PORT: "8105"
+      INSTANCE_HOST: policy-service
+      INSTANCE_IP: policy-service
+      EUREKA_SERVER_URL: http://eureka:8761
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8105/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+    depends_on:
+      eureka:
+        condition: service_healthy
+
+  insurance-service:
+    build:
+      context: ./insurance-service
+    expose:
+      - "8103"
+    environment:
+      SERVICE_NAME: INSURANCE-SERVICE
+      SERVICE_PORT: "8103"
+      INSTANCE_HOST: insurance-service
+      INSTANCE_IP: insurance-service
+      EUREKA_SERVER_URL: http://eureka:8761
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/%2F
+      EVENT_CONSUMER: background
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8103/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+    depends_on:
+      eureka:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      policy-service:
+        condition: service_healthy
+
+  maintenance-service:
+    build:
+      context: ./maintenance-service
+    expose:
+      - "8104"
+    environment:
+      SERVICE_NAME: MAINTENANCE-SERVICE
+      SERVICE_PORT: "8104"
+      INSTANCE_HOST: maintenance-service
+      INSTANCE_IP: maintenance-service
+      EUREKA_SERVER_URL: http://eureka:8761
+      # LAB7: odbiera ScooterReturned i publikuje InspectionCompleted.
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/%2F
+      EVENT_CONSUMER: background
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8104/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+    depends_on:
+      eureka:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      # Konsument InspectionCompleted (kolejka insurance.inspection-events) startuje wcześniej.
+      insurance-service:
+        condition: service_healthy
 
   scooter-service:
     build:
@@ -59,9 +140,12 @@ services:
       INSTANCE_IP: scooter-service
       EUREKA_SERVER_URL: http://eureka:8761
       RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/%2F
+      EVENT_CONSUMER: background
       DATABASE_URL: sqlite:////data/app.db
       REDIS_URL: redis://redis:6379/0
-      CACHE_PREFIX: lab6:131409:scooter-service
+      CACHE_PREFIX: lab7:131409:scooter-service
+      # LAB7: serwis okresowy po tylu wypożyczeniach od ostatniego serwisu.
+      SERVICE_INTERVAL_RENTALS: "3"
     volumes:
       - scooter_data:/data
     healthcheck:
@@ -77,29 +161,8 @@ services:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
-
-  insurance-service:
-    build:
-      context: ./insurance-service
-    expose:
-      - "8103"
-    environment:
-      SERVICE_NAME: INSURANCE-SERVICE
-      SERVICE_PORT: "8103"
-      INSTANCE_HOST: insurance-service
-      INSTANCE_IP: insurance-service
-      EUREKA_SERVER_URL: http://eureka:8761
-      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/%2F
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8103/health', timeout=3)"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
-      start_period: 15s
-    depends_on:
-      eureka:
-        condition: service_healthy
-      rabbitmq:
+      # Konsument ScooterReturned (kolejka maintenance.scooter-events) startuje wcześniej.
+      maintenance-service:
         condition: service_healthy
 
   payment-service:
@@ -125,32 +188,10 @@ services:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
-      # Kolejki konsumentów (scooter.payment-events, insurance.payment-events) powstają przy ich starcie.
-      # Payment publikuje dopiero po starcie tych usług, więc żadne zdarzenie nie zostanie odrzucone.
+      # Kolejki konsumentów PaymentCompleted powstają przy ich starcie.
       scooter-service:
         condition: service_healthy
       insurance-service:
-        condition: service_healthy
-
-  maintenance-service:
-    build:
-      context: ./maintenance-service
-    expose:
-      - "8104"
-    environment:
-      SERVICE_NAME: MAINTENANCE-SERVICE
-      SERVICE_PORT: "8104"
-      INSTANCE_HOST: maintenance-service
-      INSTANCE_IP: maintenance-service
-      EUREKA_SERVER_URL: http://eureka:8761
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8104/health', timeout=3)"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
-      start_period: 15s
-    depends_on:
-      eureka:
         condition: service_healthy
 
   api-gateway:
@@ -178,6 +219,31 @@ services:
       insurance-service:
         condition: service_healthy
       maintenance-service:
+        condition: service_healthy
+      policy-service:
+        condition: service_healthy
+
+  # LAB7: aplikacja w przeglądarce (widok klienta, obsługa, panel techniczny).
+  # Serwer przekazuje /api/* do bramki, więc przeglądarka nie potrzebuje CORS.
+  frontend:
+    build:
+      context: ./frontend
+    ports:
+      - "127.0.0.1:8090:8090"
+    environment:
+      FRONTEND_HOST: 0.0.0.0
+      FRONTEND_PORT: "8090"
+      GATEWAY_URL: http://api-gateway:8080
+      EUREKA_URL: http://eureka:8761
+      RABBITMQ_API_URL: http://rabbitmq:15672
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    depends_on:
+      api-gateway:
         condition: service_healthy
 
 volumes:

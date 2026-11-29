@@ -17,9 +17,9 @@ spring:
           httpclient:
             # 1 s na nawiązanie połączenia z instancją usługi.
             connect-timeout: 1000
-            # 5 s na odpowiedź: więcej niż timeout 3 s wywołania PAYMENT -> SCOOTER z LAB3,
-            # dzięki czemu kontrolowane 503 z Payment Service zdąży wrócić do klienta.
-            response-timeout: 5s
+            # LAB7: 10 s na odpowiedź. Zawarcie ubezpieczenia to dwa kolejne wywołania po 3 s
+            # (PAYMENT-SERVICE, POLICY-SERVICE), więc kontrolowane 503 z usługi musi zdążyć wrócić.
+            response-timeout: 10s
           default-filters:
             - AddResponseHeader=X-Gateway, lab4
           routes:
@@ -39,12 +39,12 @@ spring:
                 - Path=/api/payments,/api/payments/**
               filters:
                 - StripPrefix=1
-            # Usługa 3: ubezpieczenia (konsumuje zdarzenia PaymentCompleted - LAB5).
+            # Usługa 3: ubezpieczenia wypożyczeń z kaucją (PaymentCompleted, InspectionCompleted).
             # /api/insurances/** -> StripPrefix=1 -> /insurances/** w INSURANCE-SERVICE
             - id: insurances
               uri: lb://INSURANCE-SERVICE
               predicates:
-                - Path=/api/insurances,/api/insurances/**,/api/coverage,/api/coverage/**
+                - Path=/api/insurances,/api/insurances/**
               filters:
                 - StripPrefix=1
             # Usługa 4: serwis hulajnóg (maszyna stanów pending->in_progress->completed).
@@ -53,6 +53,14 @@ spring:
               uri: lb://MAINTENANCE-SERVICE
               predicates:
                 - Path=/api/jobs,/api/jobs/**
+              filters:
+                - StripPrefix=1
+            # LAB7 - usługa 5: katalog polis zewnętrznego ubezpieczyciela.
+            # /api/policies/2/quote -> StripPrefix=1 -> /policies/2/quote w POLICY-SERVICE
+            - id: policies
+              uri: lb://POLICY-SERVICE
+              predicates:
+                - Path=/api/policies,/api/policies/**
               filters:
                 - StripPrefix=1
 

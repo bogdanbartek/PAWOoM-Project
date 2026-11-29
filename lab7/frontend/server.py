@@ -1,7 +1,7 @@
-"""Prosty podglad LAB5: serwuje index.html i przekazuje zapytania dalej.
+"""Frontend LAB7: serwuje index.html i przekazuje zapytania dalej.
 
 Uruchomienie (z katalogu glownego repozytorium, wystarczy zwykly Python 3, bez instalacji):
-    py lab6\\frontend\\server.py
+    py lab7\\frontend\\server.py
 Potem otworz w przegladarce:  http://127.0.0.1:8090
 
 Po co serwer, skoro jest tylko jedna strona HTML: przegladarka nie pozwoli stronie
@@ -98,7 +98,7 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     server = ThreadingHTTPServer((HOST, PORT), Handler)
-    print("Podglad LAB5:  http://%s:%d   (Ctrl+C konczy)" % (HOST, PORT))
+    print("Frontend LAB7:  http://%s:%d   (Ctrl+C konczy)" % (HOST, PORT))
     print("Bramka: %s | Eureka: %s | RabbitMQ: %s" % (GATEWAY, EUREKA, RABBIT))
     try:
         server.serve_forever()
