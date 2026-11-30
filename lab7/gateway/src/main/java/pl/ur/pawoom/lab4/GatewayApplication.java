@@ -10,6 +10,10 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class GatewayApplication {
     public static void main(String[] args) {
+        // LAB7: krótka pamięć DNS - po restarcie kontenera usługi nowy adres IP jest widoczny po 5 s
+        // (patrz DnsRefreshConfig). Ustawiane przed pierwszym rozwiązaniem nazwy.
+        java.security.Security.setProperty("networkaddress.cache.ttl", "5");
+        java.security.Security.setProperty("networkaddress.cache.negative.ttl", "1");
         SpringApplication.run(GatewayApplication.class, args);
     }
 

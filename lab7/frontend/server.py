@@ -15,6 +15,9 @@ Przekazywane sa TYLKO te sciezki (to nie jest otwarty proxy):
     /infra/eureka   -> Eureka /eureka/apps   (lista zarejestrowanych uslug)
     /infra/queues   -> RabbitMQ /api/queues  (liczba wiadomosci w kolejkach)
 Nasluchuje tylko na 127.0.0.1.
+
+LAB7: naglowek X-Staff-Key (klucz obslugi wpisany w widoku Obsluga) jest przekazywany do bramki;
+to bramka decyduje, czy zapytanie wymaga klucza (StaffAccessFilter).
 """
 import base64
 import json
@@ -65,6 +68,9 @@ class Handler(BaseHTTPRequestHandler):
         content_type = self.headers.get("Content-Type")
         if content_type and data is not None:
             req.add_header("Content-Type", content_type)
+        staff_key = self.headers.get("X-Staff-Key")
+        if staff_key and base == GATEWAY:
+            req.add_header("X-Staff-Key", staff_key)
         for key, value in (extra_headers or {}).items():
             req.add_header(key, value)
         try:

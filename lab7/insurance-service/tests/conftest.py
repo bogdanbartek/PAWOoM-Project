@@ -21,6 +21,7 @@ PAYMENT = {
 QUOTE = {
     "policy_id": 2, "policy_name": "Komfort", "provider": "ZGON – Zintegrowana Gwarancja Ochrony Niefortunnej",
     "category": "A", "amount": 270.0, "rate_percent": 8.0, "premium": 21.6, "deposit": 200.0,
+    "max_coverage_pln": 5000.0,
 }
 INSURED = {"first_name": "Jan", "last_name": "Kowalski", "email": "jan.kowalski@example.com", "phone": "+48 600 100 200"}
 
@@ -33,7 +34,8 @@ def http_error(code, detail="error"):
 class FakeEurekaClient:
     """Zamiennik klienta Eureka: odpowiedzi zależą od nazwy usługi (PAYMENT-SERVICE, POLICY-SERVICE).
 
-    `responses[service]` to odpowiedź albo wyjątek do rzucenia. Zapisuje wywołania.
+    `responses[service]` to odpowiedź albo wyjątek do rzucenia; `paths[ścieżka]` ma pierwszeństwo
+    (np. błąd tylko przy dopisaniu kaucji do płatności). `calls` - GET-y, `writes` - POST/DELETE.
     """
 
     def __init__(self):
@@ -41,7 +43,9 @@ class FakeEurekaClient:
             "PAYMENT-SERVICE": {"payment": dict(PAYMENT), "scooter": dict(SCOOTER)},
             "POLICY-SERVICE": dict(QUOTE),
         }
+        self.paths = {}
         self.calls = []
+        self.writes = []
         self.starts = 0
         self.stops = 0
 
@@ -51,9 +55,13 @@ class FakeEurekaClient:
     async def stop(self):
         self.stops += 1
 
-    async def do_service(self, service_name, path, return_type=None, timeout=None):
-        self.calls.append((service_name, path, return_type, timeout))
-        response = self.responses[service_name]
+    async def do_service(self, service_name, path, return_type=None, timeout=None, method="GET",
+                         headers=None, data=None):
+        if method == "GET":
+            self.calls.append((service_name, path, return_type, timeout))
+        else:
+            self.writes.append((method, service_name, path, data))
+        response = self.paths.get(path, self.responses[service_name] if method == "GET" else {})
         if isinstance(response, Exception):
             raise response
         return response
@@ -91,9 +99,11 @@ def payment_completed(event_id="evt-pay-0001", payment_id=5, scooter_id=1, amoun
     }
 
 
-def inspection_completed(event_id="evt-insp-0001", scooter_id=1, job_id=11, result="ok", damage_description=None):
+def inspection_completed(event_id="evt-insp-0001", scooter_id=1, job_id=11, result="ok", damage_description=None,
+                         payment_id=5, repair_cost=None, late_days=0):
     return {
         "event_id": event_id, "event_type": "InspectionCompleted",
         "scooter_id": scooter_id, "job_id": job_id, "result": result,
         "damage_description": damage_description,
+        "payment_id": payment_id, "repair_cost": repair_cost, "late_days": late_days,
     }

@@ -1,7 +1,7 @@
 """LAB7: cena wypożyczenia = liczba dni × stawka dzienna kategorii hulajnogi."""
 import pytest
 
-from tests.conftest import SCOOTER, payment_body
+from tests.conftest import SCOOTER, http_error, payment_body
 
 
 @pytest.mark.parametrize(
@@ -36,14 +36,17 @@ def test_client_cannot_set_amount(client):
     assert response.json()["amount"] == 60.0  # pole amount od klienta jest ignorowane
 
 
-@pytest.mark.parametrize("status", ["rented", "inspection", "maintenance"])
-def test_unavailable_scooter_returns_409_and_stores_nothing(client, eureka_fake, status):
-    eureka_fake.response = {**SCOOTER, "status": status}
+@pytest.mark.parametrize(
+    "detail", ["Scooter is not available for rental", "Scooter is reserved by another customer"]
+)
+def test_unavailable_scooter_returns_409_and_stores_nothing(client, eureka_fake, detail):
+    # LAB7: o dostępności decyduje flota przy rezerwacji (409 z jej opisem).
+    eureka_fake.error = http_error(409, detail)
 
     response = client.post("/payments", json=payment_body())
 
     assert response.status_code == 409
-    assert response.json() == {"detail": "Scooter is not available for rental"}
+    assert response.json() == {"detail": detail}
     assert client.get("/payments").json() == []
 
 

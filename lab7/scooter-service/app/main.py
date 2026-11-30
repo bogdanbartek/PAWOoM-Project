@@ -9,7 +9,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.cache import JsonCache, make_redis
-from app.database import Base, make_database
+from app.database import Base, make_database, upgrade_schema
 from app.db_models import ScooterRow  # noqa: F401 - rejestruje tabelę w Base.metadata
 from app.eureka import create_eureka_client
 from app.events import (
@@ -24,6 +24,8 @@ from app.messaging import BrokerUnavailableError, RabbitEventBroker
 from app.models import (
     InspectionResultIn,
     PaymentSummary,
+    ReleaseIn,
+    ReservationIn,
     Scooter,
     ScooterCategory,
     ScooterCreate,
@@ -44,6 +46,17 @@ EUREKA_APP_NAME = "SCOOTER-SERVICE"  # nazwa logiczna w Eurece (LAB3)
 DEFAULT_PORT = 8101
 # LAB7: serwis okresowy - po tylu wypożyczeniach hulajnoga po przeglądzie idzie do serwisu.
 DEFAULT_SERVICE_INTERVAL_RENTALS = 3
+# LAB7: długość doby wypożyczenia w sekundach (termin zwrotu = start + dni × doba).
+DEFAULT_RENTAL_DAY_SECONDS = 86400
+
+# Flota startowa dla świeżego wdrożenia (SEED_DEMO_FLEET=true i pusta tabela).
+DEMO_FLEET = (
+    ScooterCreate(id=1, serial_number="SEG-MAX-G2-0001", name="Hulajnoga 1", model="Segway Max G2", category="S"),
+    ScooterCreate(id=2, serial_number="XMI-4PRO-0002", name="Hulajnoga 2", model="Xiaomi 4 Pro", category="A"),
+    ScooterCreate(id=3, serial_number="XMI-4PRO-0003", name="Hulajnoga 3", model="Xiaomi 4 Pro", category="A"),
+    ScooterCreate(id=4, serial_number="SEG-F40-0004", name="Hulajnoga 4", model="Segway F40", category="B"),
+    ScooterCreate(id=5, serial_number="MTS-CITY-0005", name="Hulajnoga 5", model="Motus City", category="C"),
+)
 
 logger = logging.getLogger(__name__)
 
@@ -74,6 +87,8 @@ def create_app(
 
         url = database_url or os.getenv("DATABASE_URL", DEFAULT_DATABASE_URL)
         engine, sessions = make_database(url)
+        # LAB7: baza z wcześniejszej wersji dostaje nowe kolumny i status `reserved` (bez utraty danych).
+        upgrade_schema(engine)
         # create_all tworzy brakujące tabele, nie kasuje danych i nie migruje kolumn.
         Base.metadata.create_all(engine)
 
@@ -84,10 +99,14 @@ def create_app(
         app.state.engine = engine
         app.state.redis = client
         interval = int(os.getenv("SERVICE_INTERVAL_RENTALS", str(DEFAULT_SERVICE_INTERVAL_RENTALS)))
-        app.state.repository = ScooterRepository(sessions, service_interval=interval)
+        day_seconds = int(os.getenv("RENTAL_DAY_SECONDS", str(DEFAULT_RENTAL_DAY_SECONDS)))
+        app.state.repository = ScooterRepository(sessions, service_interval=interval, day_seconds=day_seconds)
+        if os.getenv("SEED_DEMO_FLEET", "false").lower() == "true" and not app.state.repository.list_all():
+            for scooter in DEMO_FLEET:
+                app.state.repository.create(scooter)
         app.state.cache = JsonCache(client, prefix=prefix, ttl=ttl, resource_name="scooter")
         # LAB5: osobny klucz dla podsumowania płatności (unieważniany przez konsumenta).
-        app.state.payment_events = PaymentEventRepository(sessions)
+        app.state.payment_events = PaymentEventRepository(sessions, app.state.repository)
         app.state.summary_cache = JsonCache(
             client, prefix=prefix, ttl=ttl, resource_name="scooter-payment-summary"
         )
@@ -161,6 +180,7 @@ def create_app(
         request: Request, status: ScooterStatus | None = None, category: ScooterCategory | None = None
     ) -> list[Scooter]:
         """LAB7: opcjonalne filtry, np. ?status=available&category=A (lista dla klienta)."""
+        _expire_reservations(request)
         return request.app.state.repository.list_all(status=status, category=category)
 
     @app.get("/scooters/by-serial/{serial_number}", response_model=Scooter)
@@ -176,10 +196,13 @@ def create_app(
         """Cache-aside: najpierw Redis, przy MISS baza i zapis kopii z TTL."""
         cache: JsonCache = request.app.state.cache
         cached, source = cache.get(scooter_id)
-        if cached is not None:
+        if cached is not None and not _reservation_expired(request, cached):
             response.headers["X-Cache"] = source  # HIT
             return Scooter.model_validate(cached)
+        if cached is not None:
+            source = "MISS"  # kopia pokazuje rezerwację, która już wygasła - czytamy z bazy
 
+        _expire_reservations(request)
         try:
             scooter = request.app.state.repository.get(scooter_id)
         except ScooterNotFoundError:
@@ -240,16 +263,32 @@ def create_app(
         except DuplicateScooterError as exc:
             raise HTTPException(status_code=409, detail=str(exc))
 
+    @app.post("/scooters/{scooter_id}/reserve", response_model=Scooter)
+    def reserve_scooter(scooter_id: int, data: ReservationIn, request: Request) -> Scooter:
+        """LAB7: rezerwacja dla płatności (PAYMENT-SERVICE). Druga płatność za tę hulajnogę -> 409."""
+        return _change_status(
+            request, scooter_id,
+            lambda sid: request.app.state.repository.reserve(sid, data.payment_id, data.minutes),
+        )
+
+    @app.post("/scooters/{scooter_id}/release", response_model=Scooter)
+    def release_scooter(scooter_id: int, data: ReleaseIn, request: Request) -> Scooter:
+        """LAB7: zwolnienie rezerwacji po anulowaniu płatności."""
+        return _change_status(
+            request, scooter_id, lambda sid: request.app.state.repository.release(sid, data.payment_id)
+        )
+
     @app.post("/scooters/{scooter_id}/rent", response_model=Scooter)
     def rent_scooter(scooter_id: int, request: Request) -> Scooter:
+        """Ręczne wydanie przez obsługę. Klient wypożycza przez płatność (PaymentCompleted)."""
         return _change_status(request, scooter_id, request.app.state.repository.rent)
 
     @app.post("/scooters/{scooter_id}/return", response_model=Scooter)
     def return_scooter(scooter_id: int, request: Request) -> Scooter:
         """LAB7: rented -> inspection i zdarzenie ScooterReturned (publikacja przed commitem)."""
 
-        def publish_returned(scooter: Scooter) -> None:
-            request.app.state.event_broker.publish(RETURNED_ROUTING_KEY, build_scooter_returned(scooter))
+        def publish_returned(scooter: Scooter, info) -> None:
+            request.app.state.event_broker.publish(RETURNED_ROUTING_KEY, build_scooter_returned(scooter, info))
 
         def operation(sid: int) -> Scooter:
             return request.app.state.repository.return_scooter(sid, publish_returned)
@@ -285,12 +324,30 @@ def _handle_payment_event(app: FastAPI, event: dict) -> str:
     parsed = parse_payment_completed(event)
     if parsed is None:
         return "ignored"
-    if not app.state.payment_events.apply_payment_completed(parsed):  # commit w SQLite
+    rental = app.state.payment_events.apply_payment_completed(parsed)  # commit w SQLite
+    if rental is None:
         return "duplicates"
-    # Dopiero po commicie unieważniamy kopię - kolejny GET przez bramkę da MISS.
-    if not app.state.summary_cache.delete(parsed.scooter_id):
-        logger.warning("Cache invalidation failed for summary %s", parsed.scooter_id)
+    if rental == "conflict":
+        logger.warning("Payment %s completed, but scooter %s was not reserved for it",
+                       parsed.payment_id, parsed.scooter_id)
+    # Dopiero po commicie unieważniamy kopie - kolejny GET przez bramkę da MISS.
+    for cache, key in ((app.state.summary_cache, parsed.scooter_id), (app.state.cache, parsed.scooter_id)):
+        if not cache.delete(key):
+            logger.warning("Cache invalidation failed for scooter %s", key)
     return "applied"
+
+
+def _reservation_expired(request: Request, cached: dict) -> bool:
+    until = cached.get("reserved_until")
+    if cached.get("status") != "reserved" or not isinstance(until, str):
+        return False
+    return until < request.app.state.repository.clock().isoformat(timespec="seconds")
+
+
+def _expire_reservations(request: Request) -> None:
+    for scooter_id in request.app.state.repository.expire_reservations():
+        if not request.app.state.cache.delete(scooter_id):
+            logger.warning("Cache invalidation failed for scooter %s", scooter_id)
 
 
 def _change_status(request: Request, scooter_id: int, operation) -> Scooter:

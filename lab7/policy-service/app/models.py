@@ -50,3 +50,5 @@ class Quote(BaseModel):
     rate_percent: float
     premium: float
     deposit: float
+    # LAB7: limit odszkodowania - INSURANCE-SERVICE kopiuje go do umowy i używa przy rozliczeniu szkody.
+    max_coverage_pln: float

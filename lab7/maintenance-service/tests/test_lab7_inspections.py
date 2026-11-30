@@ -79,8 +79,8 @@ def test_inspection_ok_updates_fleet_and_publishes_event(client, broker, eureka_
 
 @pytest.mark.parametrize(
     ("body", "description"),
-    [({"result": "damaged", "damage_description": "  Pęknięty błotnik, luz na kierownicy "},
-      "Naprawa po przeglądzie #{job}: Pęknięty błotnik, luz na kierownicy"),
+    [({"result": "damaged", "damage_description": "  Pęknięty błotnik, luz na kierownicy ", "repair_cost": 320},
+      "Naprawa po przeglądzie #{job} (wycena 320.00 zł): Pęknięty błotnik, luz na kierownicy"),
      ({"result": "ok"}, "Serwis okresowy (limit wypożyczeń od ostatniego serwisu) #{job}")],
 )
 def test_scooter_in_maintenance_gets_follow_up_service_job(client, broker, eureka_fake, body, description):
@@ -98,7 +98,7 @@ def test_scooter_in_maintenance_gets_follow_up_service_job(client, broker, eurek
 def test_service_job_completion_returns_scooter_to_fleet(client, broker, eureka_fake):
     eureka_fake.post_default_status = "maintenance"
     job_id = returned_and_started(client, broker)
-    client.post(f"/jobs/{job_id}/complete", json={"result": "damaged", "damage_description": "Pęknięty błotnik"})
+    client.post(f"/jobs/{job_id}/complete", json={"result": "damaged", "damage_description": "Pęknięty błotnik", "repair_cost": 150})
     service_id = client.get("/jobs?type=service").json()[0]["id"]
     eureka_fake.post_default_status = "available"
 
@@ -152,12 +152,12 @@ def test_broker_outage_retry_does_not_repeat_fleet_call(client, broker, eureka_f
     job_id = returned_and_started(client, broker)
     broker.down = True
 
-    failed = client.post(f"/jobs/{job_id}/complete", json={"result": "damaged", "damage_description": "Pęknięty błotnik"})
+    failed = client.post(f"/jobs/{job_id}/complete", json={"result": "damaged", "damage_description": "Pęknięty błotnik", "repair_cost": 150})
     assert failed.status_code == 503
     assert client.get(f"/jobs/{job_id}").json()["status"] == "in_progress"
 
     broker.down = False
-    retried = client.post(f"/jobs/{job_id}/complete", json={"result": "damaged", "damage_description": "Pęknięty błotnik"})
+    retried = client.post(f"/jobs/{job_id}/complete", json={"result": "damaged", "damage_description": "Pęknięty błotnik", "repair_cost": 150})
 
     assert retried.status_code == 200
     assert len(eureka_fake.posts) == 1  # wynik przeglądu wysłany do floty tylko raz
@@ -189,11 +189,11 @@ def test_job_filters(client, broker):
 def test_damaged_inspection_stores_description_and_sends_it_in_event(client, broker):
     job_id = returned_and_started(client, broker)
 
-    response = client.post(f"/jobs/{job_id}/complete", json={"result": "damaged", "damage_description": " Urwana stopka "})
+    response = client.post(f"/jobs/{job_id}/complete", json={"result": "damaged", "damage_description": " Urwana stopka ", "repair_cost": 89.999})
 
-    assert response.json()["damage_description"] == "Urwana stopka"
+    assert (response.json()["damage_description"], response.json()["repair_cost"]) == ("Urwana stopka", 90.0)
     _, event = broker.published[-1]
-    assert (event["result"], event["damage_description"]) == ("damaged", "Urwana stopka")
+    assert (event["result"], event["damage_description"], event["repair_cost"]) == ("damaged", "Urwana stopka", 90.0)
 
 
 @pytest.mark.parametrize("description", [None, "", "   ", "ab"])
@@ -214,7 +214,9 @@ def test_description_is_rejected_for_ok_and_too_long(client, broker):
     ok_with_note = client.post(f"/jobs/{job_id}/complete", json={"result": "ok", "damage_description": "rysa"})
     too_long = client.post(f"/jobs/{job_id}/complete", json={"result": "damaged", "damage_description": "x" * 501})
 
-    assert ok_with_note.json() == {"detail": "Damage description is only allowed for a damaged scooter"}
+    assert ok_with_note.json() == {
+        "detail": "Damage description and repair cost are only allowed for a damaged scooter"
+    }
     assert too_long.status_code == 422
 
 

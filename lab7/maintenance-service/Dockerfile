@@ -1,4 +1,4 @@
-# Maintenance Service (usługa 4): FastAPI, dane w pamięci procesu, maszyna stanów zlecenia.
+# Maintenance Service (usługa 4): FastAPI, dane w SQLite na wolumenie /data, maszyna stanów zlecenia.
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -11,7 +11,10 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app ./app
 
-RUN adduser --disabled-password --gecos "" appuser && chown -R appuser:appuser /app
+# /data: punkt montowania wolumenu z plikiem SQLite (DATABASE_PATH), własność appusera jak w scooter-service.
+RUN adduser --disabled-password --gecos "" appuser \
+    && mkdir -p /data \
+    && chown -R appuser:appuser /app /data
 USER appuser
 
 EXPOSE 8104

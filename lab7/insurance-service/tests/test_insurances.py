@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 
 from app.main import create_app
 from app.messaging import InMemoryEventBroker
-from tests.conftest import INSURED, FakeEurekaClient, http_error, insurance_body
+from tests.conftest import INSURED, QUOTE, FakeEurekaClient, http_error, insurance_body
 
 
 def test_health(client):
@@ -20,14 +20,19 @@ def test_create_insurance_uses_payment_and_policy_services(client, eureka_fake):
     assert response.json() == {
         "id": 1, "payment_id": 5, "scooter_id": 1, "category": "A",
         "policy_id": 2, "policy_name": "Komfort", "provider": "ZGON – Zintegrowana Gwarancja Ochrony Niefortunnej",
-        "rate_percent": 8.0, "rental_amount": 270.0, "premium": 21.6, "deposit_amount": 200.0,
+        "rate_percent": 8.0, "max_coverage_pln": 5000.0, "rental_days": 3, "daily_rate": 90.0,
+        "rental_amount": 270.0, "premium": 21.6, "deposit_amount": 200.0,
         "total_due": 491.6, "insured": INSURED, "status": "active",
         "deposit_status": "awaiting_payment", "inspection_job_id": None, "inspection_result": None,
-        "damage_description": None,
+        "damage_description": None, "settlement": None,
     }
     assert eureka_fake.calls == [
         ("PAYMENT-SERVICE", "/payments/5/details", "json", 3),
         ("POLICY-SERVICE", "/policies/2/quote?category=A&amount=270.0", "json", 3),
+    ]
+    # LAB7: składka i kaucja dopisane do płatności - klient zapłaci całość w PAYMENT-SERVICE.
+    assert eureka_fake.writes == [
+        ("POST", "PAYMENT-SERVICE", "/payments/5/insurance", {"insurance_id": 1, "premium": 21.6, "deposit": 200.0}),
     ]
     assert client.get("/insurances/1").json() == response.json()
 
@@ -40,7 +45,7 @@ def test_invalid_insured_person_returns_422_without_calls(client, eureka_fake, i
     response = client.post("/insurances", json=insurance_body(**insured))
 
     assert response.status_code == 422
-    assert eureka_fake.calls == []
+    assert eureka_fake.calls == eureka_fake.writes == []
     assert client.get("/insurances").json() == []
 
 
@@ -72,6 +77,7 @@ def test_duplicate_id_returns_409_before_calling_dependencies(client, eureka_fak
     assert response.status_code == 409
     assert response.json() == {"detail": "Insurance with this ID already exists"}
     assert eureka_fake.calls == []
+    assert len(eureka_fake.writes) == 1  # tylko z pierwszego, udanego zawarcia
 
 
 @pytest.mark.parametrize(
@@ -100,20 +106,22 @@ def test_dependency_errors_are_mapped_and_nothing_is_stored(client, eureka_fake,
     ("service", "bad"),
     [("PAYMENT-SERVICE", {"payment": {"id": 99}, "scooter": {"category": "A"}}),
      ("PAYMENT-SERVICE", {"payment": {"id": 5}, "scooter": {"category": "Z"}}),
-     ("POLICY-SERVICE", {"premium": 1.0})],
+     ("POLICY-SERVICE", {"premium": 1.0}),
+     ("POLICY-SERVICE", {k: v for k, v in QUOTE.items() if k != "max_coverage_pln"})],
 )
 def test_invalid_dependency_response_maps_to_502(client, eureka_fake, service, bad):
     eureka_fake.responses[service] = bad
     assert client.post("/insurances", json=insurance_body()).status_code == 502
 
 
-def test_cancel_only_before_payment(client, broker):
+def test_cancel_only_before_payment(client, broker, eureka_fake):
     client.post("/insurances", json=insurance_body(insurance_id=1))
 
     cancelled = client.post("/insurances/1/cancel")
     again = client.post("/insurances/1/cancel")
 
     assert cancelled.status_code == 200
+    assert eureka_fake.writes[-1] == ("DELETE", "PAYMENT-SERVICE", "/payments/5/insurance/1", None)
     assert (cancelled.json()["status"], cancelled.json()["deposit_status"]) == ("cancelled", "cancelled")
     assert again.json() == {"detail": "Insurance is already cancelled"}
     # Po anulowaniu można ubezpieczyć tę samą płatność ponownie.

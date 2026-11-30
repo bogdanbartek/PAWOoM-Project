@@ -6,6 +6,11 @@ kolejka `scooter.payment-events` (durable). Właścicielem kolejki jest konsumen
 
 LAB7: producent zdarzenia ScooterReturned (routing key `scooter.returned`), które odbiera
 MAINTENANCE-SERVICE i tworzy z niego zlecenie przeglądu.
+
+LAB7 (sens biznesowy): PaymentCompleted sam rozpoczyna wypożyczenie zarezerwowanej hulajnogi
+(reserved -> rented, termin zwrotu = teraz + rental_days). Klient nie woła już osobno /rent.
+ScooterReturned niesie płatność i liczbę dni opóźnienia - na tej podstawie ubezpieczenie
+nalicza opłatę za przetrzymanie.
 """
 import uuid
 from dataclasses import dataclass
@@ -28,7 +33,7 @@ RETURNED_ROUTING_KEY = "scooter.returned"
 RETURNED_EVENT_TYPE = "ScooterReturned"
 
 
-def build_scooter_returned(scooter) -> dict[str, Any]:
+def build_scooter_returned(scooter, info) -> dict[str, Any]:
     """Treść zdarzenia ScooterReturned (kontrakt dla MAINTENANCE-SERVICE)."""
     return {
         "event_id": f"evt-{uuid.uuid4().hex[:12]}",
@@ -37,6 +42,12 @@ def build_scooter_returned(scooter) -> dict[str, Any]:
         "serial_number": scooter.serial_number,
         "category": scooter.category,
         "rentals_since_service": scooter.rentals_since_service,
+        # Wypożyczenie, którego dotyczy zwrot (None przy ręcznym wydaniu przez obsługę).
+        "payment_id": info.payment_id,
+        "rented_at": info.rented_at,
+        "due_at": info.due_at,
+        "returned_at": info.returned_at,
+        "late_days": info.late_days,
         "occurred_at": datetime.now(timezone.utc).isoformat(),
     }
 
@@ -52,6 +63,8 @@ class PaymentCompleted:
     payment_id: int
     amount: float
     occurred_at: str | None
+    # LAB7: liczba opłaconych dni; bez niej (stary producent) wypożyczenie nie startuje samo.
+    rental_days: int | None = None
 
 
 def _positive_int(event: dict[str, Any], name: str) -> int:
@@ -78,20 +91,26 @@ def parse_payment_completed(event: dict[str, Any]) -> PaymentCompleted | None:
     if isinstance(amount, bool) or not isinstance(amount, (int, float)) or amount <= 0:
         raise InvalidEventError("Field 'amount' must be a positive number")
     occurred_at = event.get("occurred_at")
+    rental_days = event.get("rental_days")
+    if rental_days is not None:
+        rental_days = _positive_int(event, "rental_days")
     return PaymentCompleted(
         event_id=event_id,
         scooter_id=_positive_int(event, "scooter_id"),
         payment_id=_positive_int(event, "payment_id"),
         amount=float(amount),
         occurred_at=occurred_at if isinstance(occurred_at, str) else None,
+        rental_days=rental_days,
     )
 
 
 class PaymentEventRepository:
     """Jedyne miejsce zapisu tabel `scooter_payment_stats` i `processed_events`."""
 
-    def __init__(self, sessions: sessionmaker):
+    def __init__(self, sessions: sessionmaker, scooters=None):
         self.sessions = sessions
+        # ScooterRepository: start wypożyczenia w tej samej transakcji co statystyki.
+        self.scooters = scooters
 
     def summary(self, scooter_id: int) -> PaymentSummary:
         with self.sessions() as db:
@@ -102,15 +121,16 @@ class PaymentEventRepository:
                 return PaymentSummary(scooter_id=scooter_id)
             return PaymentSummary.model_validate(stats)
 
-    def apply_payment_completed(self, event: PaymentCompleted) -> bool:
+    def apply_payment_completed(self, event: PaymentCompleted) -> str | None:
         """Jedna transakcja: sprawdzenie duplikatu -> zmiana stanu -> zapis event_id -> commit.
 
-        Zwraca True, gdy zmiana została zastosowana, False dla duplikatu.
+        Zwraca None dla duplikatu, a po zastosowaniu wynik startu wypożyczenia:
+        "rented", "already_rented", "conflict" albo "no_rental" (zdarzenie bez rental_days).
         """
         try:
             with self.sessions.begin() as db:
                 if db.get(ProcessedEventRow, event.event_id) is not None:
-                    return False  # duplikat: bez ponownej zmiany (wywołujący i tak wyśle ACK)
+                    return None  # duplikat: bez ponownej zmiany (wywołujący i tak wyśle ACK)
                 if db.get(ScooterRow, event.scooter_id) is None:
                     raise ScooterNotFoundError(event.scooter_id)
                 stats = db.get(ScooterPaymentStatsRow, event.scooter_id)
@@ -123,6 +143,11 @@ class PaymentEventRepository:
                 stats.total_paid_amount = round(stats.total_paid_amount + event.amount, 2)
                 stats.last_payment_id = event.payment_id
                 stats.last_paid_at = event.occurred_at
+                rental = "no_rental"
+                if event.rental_days is not None and self.scooters is not None:
+                    rental = self.scooters.start_rental_in(
+                        db, event.scooter_id, event.payment_id, event.rental_days
+                    )
                 db.add(
                     ProcessedEventRow(
                         event_id=event.event_id,
@@ -130,11 +155,11 @@ class PaymentEventRepository:
                         processed_at=datetime.now(timezone.utc).isoformat(),
                     )
                 )
-            return True  # commit nastąpił przy wyjściu z bloku begin()
+            return rental  # commit nastąpił przy wyjściu z bloku begin()
         except IntegrityError:
             # Dwóch konsumentów jednocześnie z tym samym event_id: klucz główny
             # odrzucił drugi zapis, cała jego transakcja została wycofana.
-            return False
+            return None
 
     def processed_count(self) -> int:
         with self.sessions() as db:

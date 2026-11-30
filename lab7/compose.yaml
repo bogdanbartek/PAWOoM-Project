@@ -8,6 +8,12 @@
 #
 # Kolejność startu: konsument zdarzeń przed producentem (kolejka musi istnieć przed publikacją):
 #   policy -> insurance -> maintenance -> scooter -> payment -> api-gateway -> frontend
+# Wyjątek: DepositSettled (Insurance -> Payment). Kolejkę payment.deposit-events deklaruje Payment
+# przy starcie, a Insurance publikuje to zdarzenie dopiero po przeglądzie zwróconej hulajnogi.
+#
+# LAB7 (sens biznesowy): każda usługa z danymi ma własny wolumen z plikiem SQLite, więc restart
+# kontenera nie gubi płatności, kaucji, zleceń ani katalogu polis. Endpointy obsługi wymagają
+# w bramce nagłówka X-Staff-Key (STAFF_API_KEY poniżej - klucz pokazowy, nie sekret produkcyjny).
 name: lab7
 
 services:
@@ -62,6 +68,9 @@ services:
       INSTANCE_HOST: policy-service
       INSTANCE_IP: policy-service
       EUREKA_SERVER_URL: http://eureka:8761
+      DATABASE_PATH: /data/policies.db
+    volumes:
+      - policy_data:/data
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8105/health', timeout=3)"]
       interval: 10s
@@ -85,6 +94,9 @@ services:
       EUREKA_SERVER_URL: http://eureka:8761
       RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/%2F
       EVENT_CONSUMER: background
+      DATABASE_PATH: /data/insurance.db
+    volumes:
+      - insurance_data:/data
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8103/health', timeout=3)"]
       interval: 10s
@@ -113,6 +125,9 @@ services:
       # LAB7: odbiera ScooterReturned i publikuje InspectionCompleted.
       RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/%2F
       EVENT_CONSUMER: background
+      DATABASE_PATH: /data/maintenance.db
+    volumes:
+      - maintenance_data:/data
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8104/health', timeout=3)"]
       interval: 10s
@@ -146,6 +161,11 @@ services:
       CACHE_PREFIX: lab7:131409:scooter-service
       # LAB7: serwis okresowy po tylu wypożyczeniach od ostatniego serwisu.
       SERVICE_INTERVAL_RENTALS: "3"
+      # LAB7: długość doby wypożyczenia w sekundach (termin zwrotu). Na pokazie zwrotu po terminie
+      # można ustawić np. "60" - wtedy "doba" trwa minutę.
+      RENTAL_DAY_SECONDS: "86400"
+      # LAB7: 5 hulajnóg startowych przy pierwszym uruchomieniu (pusta baza).
+      SEED_DEMO_FLEET: "true"
     volumes:
       - scooter_data:/data
     healthcheck:
@@ -177,6 +197,13 @@ services:
       INSTANCE_IP: payment-service
       EUREKA_SERVER_URL: http://eureka:8761
       RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/%2F
+      # LAB7: odbiera DepositSettled (zwrot kaucji) w tle.
+      EVENT_CONSUMER: background
+      DATABASE_PATH: /data/payments.db
+      # LAB7: tyle minut klient ma na zapłatę, zanim rezerwacja hulajnogi wygaśnie.
+      RESERVATION_MINUTES: "15"
+    volumes:
+      - payment_data:/data
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8102/health', timeout=3)"]
       interval: 10s
@@ -203,6 +230,8 @@ services:
       SERVER_ADDRESS: 0.0.0.0
       GATEWAY_PORT: "8080"
       GATEWAY_EUREKA_URL: http://eureka:8761/eureka/
+      # LAB7: klucz obsługi (nagłówek X-Staff-Key) - StaffAccessFilter.
+      STAFF_API_KEY: obsluga-lab7
     healthcheck:
       test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:8080/health || exit 1"]
       interval: 10s
@@ -248,3 +277,7 @@ services:
 
 volumes:
   scooter_data:
+  payment_data:
+  insurance_data:
+  maintenance_data:
+  policy_data:

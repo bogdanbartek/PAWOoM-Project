@@ -1,17 +1,18 @@
 """Modele Pydantic (kontrakt API) usługi ubezpieczeń.
 
-LAB7: ubezpieczenie dotyczy konkretnego wypożyczenia (płatności). Warunki (stawka, kaucja)
-pochodzą z polisy w katalogu POLICY-SERVICE, a kaucja wraca do klienta po przeglądzie
-hulajnogi w MAINTENANCE-SERVICE.
+LAB7: ubezpieczenie dotyczy konkretnego wypożyczenia (płatności). Warunki (stawka, kaucja,
+limit odszkodowania) pochodzą z polisy w katalogu POLICY-SERVICE, a kaucja jest rozliczana
+po przeglądzie hulajnogi w MAINTENANCE-SERVICE (koszt naprawy, dni spóźnienia).
 """
 from typing import Literal
 
 from pydantic import BaseModel, Field
 
 InsuranceStatus = Literal["active", "cancelled"]
-# awaiting_payment -> held (po PaymentCompleted) -> returned / retained (po InspectionCompleted)
+# awaiting_payment -> held (po PaymentCompleted)
+#   -> returned / partially_returned / retained (po InspectionCompleted, wg rozliczenia)
 # awaiting_payment -> cancelled (anulowanie przed płatnością)
-DepositStatus = Literal["awaiting_payment", "held", "returned", "retained", "cancelled"]
+DepositStatus = Literal["awaiting_payment", "held", "returned", "partially_returned", "retained", "cancelled"]
 
 EMAIL_PATTERN = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
 PHONE_PATTERN = r"^\+?[0-9 ]{9,15}$"
@@ -35,6 +36,22 @@ class InsuranceCreate(BaseModel):
     insured: InsuredPerson
 
 
+class Settlement(BaseModel):
+    """Rozliczenie kaucji po przeglądzie (patrz settlement.py)."""
+
+    repair_cost: float
+    late_days: int
+    late_fee: float
+    # Szkoda: część klienta (z kaucji), część ubezpieczyciela (do limitu polisy), reszta ponad limit.
+    customer_damage_share: float
+    insurer_payout: float
+    uncovered_damage: float
+    # Kaucja: ile potrącono, ile wraca do klienta i ile klient musi dopłacić.
+    deposit_deducted: float
+    deposit_refund: float
+    amount_due: float
+
+
 class Insurance(BaseModel):
     id: int
     payment_id: int
@@ -45,18 +62,23 @@ class Insurance(BaseModel):
     policy_name: str
     provider: str
     rate_percent: float
+    max_coverage_pln: float = 0.0
+    # Dane wypożyczenia z PAYMENT-SERVICE (do opłaty za przetrzymanie).
+    rental_days: int = 0
+    daily_rate: float = 0.0
     rental_amount: float
     premium: float
     deposit_amount: float
-    # Do zapłaty przez klienta: wypożyczenie + składka + kaucja.
+    # Do zapłaty przez klienta: wypożyczenie + składka + kaucja (pobiera PAYMENT-SERVICE).
     total_due: float
     insured: InsuredPerson
     status: InsuranceStatus = "active"
     deposit_status: DepositStatus = "awaiting_payment"
     inspection_job_id: int | None = None
     inspection_result: str | None = None
-    # Opis usterki z przeglądu - uzasadnienie zatrzymania kaucji.
+    # Opis usterki z przeglądu - uzasadnienie potrącenia z kaucji.
     damage_description: str | None = None
+    settlement: Settlement | None = None
 
 
 class InsuranceDetails(BaseModel):

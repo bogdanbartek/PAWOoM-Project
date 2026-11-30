@@ -1,4 +1,4 @@
-# Policy Service (usługa 5): FastAPI, katalog polis zewnętrznego ubezpieczyciela w pamięci procesu.
+# Policy Service (usługa 5): FastAPI, katalog polis zewnętrznego ubezpieczyciela w SQLite na wolumenie /data.
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -11,7 +11,10 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app ./app
 
-RUN adduser --disabled-password --gecos "" appuser && chown -R appuser:appuser /app
+# /data: punkt montowania wolumenu z plikiem SQLite (DATABASE_PATH), własność appusera jak w scooter-service.
+RUN adduser --disabled-password --gecos "" appuser \
+    && mkdir -p /data \
+    && chown -R appuser:appuser /app /data
 USER appuser
 
 EXPOSE 8105

@@ -5,6 +5,8 @@ hulajnóg, objęte kategorie, limit odszkodowania).
 
 Usługa nie zależy od innych usług (brak wywołań HTTP i RabbitMQ). Korzysta z niej
 INSURANCE-SERVICE: przy zawieraniu ubezpieczenia pobiera wycenę `GET /policies/{id}/quote`.
+Katalog leży w SQLite (storage.py): polisy dodane albo wycofane przez ubezpieczyciela
+przetrwają restart usługi.
 """
 from contextlib import asynccontextmanager
 
@@ -13,13 +15,14 @@ from fastapi import FastAPI, HTTPException, Query, Request
 from app.catalog import initial_policies
 from app.eureka import create_eureka_client
 from app.models import Category, Policy, PolicyCreate, Quote
+from app.storage import Database, Table
 
 SERVICE_NAME = "Policy Service"
 EUREKA_APP_NAME = "POLICY-SERVICE"
 DEFAULT_PORT = 8105
 
 
-def create_app(eureka_client=None) -> FastAPI:
+def create_app(eureka_client=None, database_path: str | None = None) -> FastAPI:
     """Fabryka aplikacji. Testy podają zamiennik klienta Eureka."""
     registry = eureka_client if eureka_client is not None else create_eureka_client(
         EUREKA_APP_NAME, DEFAULT_PORT
@@ -27,19 +30,27 @@ def create_app(eureka_client=None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        # Magazyn w pamięci procesu, wypełniony katalogiem startowym ubezpieczyciela.
-        app.state.policies: dict[int, Policy] = initial_policies()
+        # Katalog w SQLite; przy pierwszym starcie wypełniony polisami startowymi ubezpieczyciela.
+        db = Database(database_path)
+        app.state.db = db
+        app.state.policies = Table(db, "policies", Policy)
+        if not len(app.state.policies):
+            for policy in initial_policies().values():
+                app.state.policies[policy.id] = policy
         app.state.eureka_client = registry
         await registry.start()
         try:
             yield
         finally:
-            await registry.stop()
+            try:
+                await registry.stop()
+            finally:
+                db.close()
 
     app = FastAPI(
         title=SERVICE_NAME,
         description="Student microservice: insurance policy catalogue of an external insurer",
-        version="0.7.0",
+        version="0.7.1",
         lifespan=lifespan,
     )
 
@@ -87,15 +98,17 @@ def create_app(eureka_client=None) -> FastAPI:
             rate_percent=policy.rate_percent,
             premium=round(amount * policy.rate_percent / 100, 2),
             deposit=getattr(policy.deposits, category),
+            max_coverage_pln=policy.max_coverage_pln,
         )
 
     @app.post("/policies", response_model=Policy, status_code=201)
     async def create_policy(data: PolicyCreate, request: Request) -> Policy:
         policies = request.app.state.policies
-        if data.id in policies:
-            raise HTTPException(status_code=409, detail="Policy with this ID already exists")
         policy = Policy(**data.model_dump())
-        policies[policy.id] = policy
+        with request.app.state.db.transaction():
+            if data.id in policies:
+                raise HTTPException(status_code=409, detail="Policy with this ID already exists")
+            policies[policy.id] = policy
         return policy
 
     @app.post("/policies/{policy_id}/deactivate", response_model=Policy)

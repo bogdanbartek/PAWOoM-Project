@@ -64,6 +64,11 @@ spring:
               filters:
                 - StripPrefix=1
 
+# LAB7: klucz obsługi (nagłówek X-Staff-Key) dla endpointów pracowników i wewnętrznych,
+# sprawdzany przez StaffAccessFilter. W compose.yaml ustawiany zmienną STAFF_API_KEY.
+pawoom:
+  staff-key: ${STAFF_API_KEY:obsluga-lab7}
+
 eureka:
   client:
     # Bramka tylko pobiera rejestr (lb://...), sama się w nim nie rejestruje.

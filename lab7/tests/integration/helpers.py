@@ -13,6 +13,8 @@ import uuid
 import httpx
 
 GATEWAY_URL = os.getenv("GATEWAY_URL", "http://127.0.0.1:8080")
+# LAB7: klucz obsługi z compose.yaml (STAFF_API_KEY w api-gateway).
+STAFF_HEADERS = {"X-Staff-Key": os.getenv("STAFF_API_KEY", "obsluga-lab7")}
 INSURED = {"first_name": "Anna", "last_name": "Nowak", "email": "anna.nowak@example.com", "phone": "+48 600 200 300"}
 
 
@@ -47,16 +49,20 @@ def create_scooter(client, category="A") -> dict:
 
 
 def rent(client, scooter_id, days=3, policy_id=2) -> dict:
-    """Przepływ klienta: wycena -> ubezpieczenie z kaucją -> płatność -> odblokowanie."""
+    """Przepływ klienta: rezerwacja i wycena -> ubezpieczenie z kaucją -> płatność za całość.
+
+    LAB7: wypożyczenie startuje we flocie samo, po PaymentCompleted (bez osobnego /rent).
+    """
     payment = ok(client.post("/api/payments", json={"id": unique_id(), "scooter_id": scooter_id, "rental_days": days}), 201)
     insurance = ok(client.post("/api/insurances", json={
         "id": unique_id(), "payment_id": payment["id"], "policy_id": policy_id, "insured": INSURED,
     }), 201)
-    ok(client.post(f"/api/payments/{payment['id']}/pay"))
-    ok(client.post(f"/api/scooters/{scooter_id}/rent"))
+    paid = ok(client.post(f"/api/payments/{payment['id']}/pay"))
     wait_until(lambda: client.get(f"/api/insurances/{insurance['id']}").json()["deposit_status"] == "held",
                "kaucja held po PaymentCompleted")
-    return {"payment": payment, "insurance": insurance}
+    wait_until(lambda: client.get(f"/api/scooters/{scooter_id}").json()["status"] == "rented",
+               "start wypożyczenia we flocie po PaymentCompleted")
+    return {"payment": paid, "insurance": insurance}
 
 
 def return_and_find_inspection(client, scooter_id) -> dict:
@@ -69,9 +75,11 @@ def return_and_find_inspection(client, scooter_id) -> dict:
     return wait_until(pending_inspection, "zlecenie przeglądu po ScooterReturned")
 
 
-def inspect(client, job_id, result, damage_description=None) -> dict:
+def inspect(client, job_id, result, damage_description=None, repair_cost=None) -> dict:
     ok(client.post(f"/api/jobs/{job_id}/start"))
     body = {"result": result}
     if damage_description is not None:
         body["damage_description"] = damage_description
+    if repair_cost is not None:
+        body["repair_cost"] = repair_cost
     return ok(client.post(f"/api/jobs/{job_id}/complete", json=body))

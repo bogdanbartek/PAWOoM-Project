@@ -40,7 +40,8 @@ def test_create_then_read(client, eureka_fake):
     assert created.status_code == 201
     assert created.json() == {
         "id": 1, "scooter_id": 1, "description": "Wymiana opon", "type": "repair", "status": "pending",
-        "result": None, "damage_description": None, "scooter_status_after": None, "source_event_id": None, "follow_up_of": None,
+        "result": None, "damage_description": None, "repair_cost": None, "payment_id": None, "late_days": 0,
+        "scooter_status_after": None, "source_event_id": None, "follow_up_of": None,
     }
     assert client.get("/jobs/1").json() == created.json()
     assert len(client.get("/jobs").json()) == 1

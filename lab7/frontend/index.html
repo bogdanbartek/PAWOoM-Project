@@ -60,6 +60,11 @@
   #logpanel > summary { cursor: pointer; padding: 2px 0; }
   #logpanel h3 { gap: 10px; }
   textarea.dmg { font: inherit; font-size: 13px; width: 100%; min-width: 220px; padding: 4px 6px; border: 1px solid #b8c2be; border-radius: 6px; margin-bottom: 4px; }
+  input.dmg { width: 120px; margin-bottom: 4px; }
+  .settle { margin-top: 8px; max-width: 460px; }
+  .settle .sum { max-width: 460px; }
+  .settle .neg { color: var(--err); } .settle .pos { color: var(--ok); }
+  .keybar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
   pre { background: #fff; border: 1px solid var(--line); padding: 8px; max-height: 280px; overflow: auto; margin: 0; white-space: pre-wrap; }
   .subnav { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 10px; }
   .subnav button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
@@ -115,7 +120,9 @@
 
   <div class="card" id="c-step3" hidden>
     <div class="step"><span class="no">3</span><h2>Wybierz ubezpieczenie</h2></div>
-    <p class="muted small">Polisy zewnętrznego ubezpieczyciela. Kaucja wraca po zwrocie hulajnogi, gdy przegląd potwierdzi, że jest sprawna.</p>
+    <p class="muted small">Polisy zewnętrznego ubezpieczyciela. Kaucja wraca po przeglądzie zwróconej hulajnogi.
+      Szkody pokrywasz z kaucji (udział własny), nadwyżkę ponad kaucję płaci ubezpieczyciel do limitu polisy.
+      Za każdy rozpoczęty dzień po terminie zwrotu pobieramy 1,5 × stawka dzienna.</p>
     <div class="grid" id="c-policies"></div>
   </div>
 
@@ -129,6 +136,7 @@
     </form>
     <h3>Do zapłaty</h3>
     <div class="sum" id="c-summary"></div>
+    <p class="muted small">Po kliknięciu hulajnoga jest rezerwowana tylko dla Ciebie na czas płatności. Płacisz całość jednym przelewem.</p>
     <p><button class="primary" id="c-pay">Zapłać i jedź</button></p>
     <ul class="progress" id="c-progress"></ul>
   </div>
@@ -139,9 +147,14 @@
 
 <!-- =============================================================== OBSŁUGA -->
 <section id="view-staff" hidden>
+  <div class="card keybar">
+    <label class="f">Klucz obsługi (nagłówek X-Staff-Key)<input id="staff-key" autocomplete="off"></label>
+    <span class="muted small">Bramka wymaga klucza dla akcji obsługi i listy ubezpieczeń (dane osobowe). Widok klienta wysyła zapytania bez klucza.
+      Klucz pokazowy z compose.yaml: <code>obsluga-lab7</code>.</span>
+  </div>
   <div class="card">
     <h2>Przeglądy po zwrocie</h2>
-    <p class="muted small">Zlecenia powstają same, gdy klient zwróci hulajnogę (zdarzenie ScooterReturned). Wynik przeglądu decyduje o kaucji klienta.</p>
+    <p class="muted small">Zlecenia powstają same, gdy klient zwróci hulajnogę (zdarzenie ScooterReturned). Przy uszkodzeniu opisz usterkę i wyceń naprawę: z tego Insurance rozlicza kaucję (udział własny, ZGON, dopłata).</p>
     <div class="tbl"><table><thead><tr><th>#</th><th>hulajnoga</th><th>opis</th><th>status</th><th>wynik</th><th>akcje</th></tr></thead><tbody id="s-inspections"></tbody></table></div>
   </div>
   <div class="card">
@@ -169,11 +182,16 @@
   </div>
   <div class="card">
     <h2>Kaucje klientów</h2>
-    <div class="tbl"><table><thead><tr><th>#</th><th>osoba</th><th>hulajnoga</th><th>polisa</th><th>wypożyczenie</th><th>składka</th><th>kaucja</th><th>status kaucji</th></tr></thead><tbody id="s-deposits"></tbody></table></div>
+    <div class="tbl"><table><thead><tr><th>#</th><th>osoba</th><th>hulajnoga</th><th>polisa</th><th>do zapłaty</th><th>kaucja</th><th>status kaucji</th><th>rozliczenie</th></tr></thead><tbody id="s-deposits"></tbody></table></div>
+  </div>
+  <div class="card">
+    <h2>Płatności</h2>
+    <p class="muted small">Płatność obejmuje wypożyczenie, składkę i kaucję. Zamyka ją zdarzenie DepositSettled z Insurance (zwrot kaucji albo dopłata).</p>
+    <div class="tbl"><table><thead><tr><th>#</th><th>hulajnoga</th><th>dni</th><th>wypożyczenie</th><th>składka + kaucja</th><th>razem</th><th>status</th><th>zwrot / dopłata</th></tr></thead><tbody id="s-payments"></tbody></table></div>
   </div>
   <div class="card">
     <h2>Katalog polis</h2>
-    <div class="tbl"><table><thead><tr><th>#</th><th>polisa</th><th>warunki</th><th>stawka</th><th>kaucja S/A/B/C</th><th>kategorie</th><th>status</th></tr></thead><tbody id="s-policies"></tbody></table></div>
+    <div class="tbl"><table><thead><tr><th>#</th><th>polisa</th><th>warunki</th><th>stawka</th><th>kaucja S/A/B/C</th><th>limit</th><th>kategorie</th><th>status</th></tr></thead><tbody id="s-policies"></tbody></table></div>
   </div>
 </section>
 
@@ -190,6 +208,7 @@
       <button data-consume="/api/insurances/payment-events/consume">Insurance: PaymentCompleted</button>
       <button data-consume="/api/insurances/inspection-events/consume">Insurance: InspectionCompleted</button>
       <button data-consume="/api/jobs/scooter-events/consume">Maintenance: ScooterReturned</button>
+      <button data-consume="/api/payments/deposit-events/consume">Payment: DepositSettled</button>
     </p>
     <form id="t-summary" class="row">
       <label class="f">Statystyki płatności hulajnogi (id)<input class="n" id="t-summary-id"></label>
@@ -206,7 +225,7 @@
   <div class="card" id="tech-neg" hidden>
     <h2>Testy negatywne</h2>
     <p class="muted small">Każdy test celowo robi coś źle i sprawdza, czy system odmówi właściwym kodem HTTP. ✔ = system zachował się poprawnie.
-      Kliknięcie wyniku pokazuje pełne zapytanie i odpowiedź. Testy same tworzą potrzebne dane (hulajnogi NEG-…).</p>
+      Kliknięcie wyniku pokazuje pełne zapytanie i odpowiedź. Testy same tworzą potrzebne dane (hulajnogi NEG-…) i używają klucza obsługi z widoku Obsługa.</p>
     <p><button id="neg-all">▶ Uruchom wszystkie</button> <b id="neg-sum"></b></p>
     <div class="tbl"><table id="neg-table"><thead><tr><th>test</th><th>oczekiwane</th><th>wynik</th><th></th></tr></thead><tbody id="t-neg"></tbody></table></div>
     <p class="muted small">Test ręczny 503: <code>docker compose stop scooter-service</code>, potem spróbuj utworzyć płatność albo ubezpieczenie; na koniec <code>docker compose start scooter-service</code>.</p>
@@ -235,23 +254,27 @@
 'use strict';
 
 const SERVICES = ['SCOOTER-SERVICE', 'PAYMENT-SERVICE', 'INSURANCE-SERVICE', 'MAINTENANCE-SERVICE', 'POLICY-SERVICE'];
-const QUEUES = ['scooter.payment-events', 'insurance.payment-events', 'insurance.inspection-events', 'maintenance.scooter-events', 'pawoom.dead-letter'];
+const QUEUES = ['scooter.payment-events', 'insurance.payment-events', 'insurance.inspection-events', 'maintenance.scooter-events', 'payment.deposit-events', 'pawoom.dead-letter'];
 const VIEWS = [['client', 'Klient'], ['staff', 'Obsługa'], ['tech', 'Panel techniczny']];
 const SUBTABS = [['events', 'Zdarzenia i API'], ['neg', 'Testy negatywne']];
-const STATUS_PL = { available: 'dostępna', rented: 'wypożyczona', inspection: 'czeka na przegląd', maintenance: 'w serwisie' };
-const STATUS_PILL = { available: 'p-ok', rented: 'p-info', inspection: 'p-warn', maintenance: 'p-err' };
+const STATUS_PL = { available: 'dostępna', reserved: 'zarezerwowana', rented: 'wypożyczona', inspection: 'czeka na przegląd', maintenance: 'w serwisie' };
+const STATUS_PILL = { available: 'p-ok', reserved: 'p-mute', rented: 'p-info', inspection: 'p-warn', maintenance: 'p-err' };
+const PAYMENT_PL = { pending: ['czeka na zapłatę', 'p-mute'], paid: ['opłacona', 'p-info'], closed: ['rozliczona', 'p-ok'],
+  cancelled: ['anulowana', 'p-mute'], expired: ['rezerwacja wygasła', 'p-err'] };
+const STAFF_KEY = 'lab7-staff-key';
 const JOB_PL = { pending: 'oczekuje', in_progress: 'w trakcie', completed: 'zakończone' };
 const JOB_TYPE_PL = { inspection: 'przegląd', service: 'serwis', repair: 'naprawa' };
 const DEPOSIT = {
   awaiting_payment: ['czeka na płatność', 'p-mute'], held: ['zablokowana', 'p-info'],
-  returned: ['zwrócona', 'p-ok'], retained: ['zatrzymana', 'p-err'], cancelled: ['anulowana', 'p-mute']
+  returned: ['zwrócona', 'p-ok'], partially_returned: ['zwrócona częściowo', 'p-warn'],
+  retained: ['zatrzymana', 'p-err'], cancelled: ['anulowana', 'p-mute']
 };
 const SERVICE_INTERVAL = 3;   // SERVICE_INTERVAL_RENTALS w compose.yaml
 const STORAGE_KEY = 'lab7-rentals';
 
 let view = 'client', subtab = 'events', logRows = [], negTrace = null;
 let pricing = {}, chosen = { scooter: null, policy: null };
-const damageDrafts = {};   // id przeglądu -> wpisany opis usterki (jeszcze niewysłany)
+const damageDrafts = {};   // id przeglądu -> { text, cost } wpisane przez obsługę (jeszcze niewysłane)
 
 const $ = id => document.getElementById(id);
 const rid = () => 100000000 + Math.floor(Math.random() * 900000000);
@@ -269,12 +292,18 @@ function cat(c) { return el('span', c, 'cat cat-' + c); }
 function pretty(text) { try { return JSON.stringify(JSON.parse(text), null, 2); } catch (e) { return text; } }
 function cut(text, n) { return text.length > n ? text.slice(0, n) + '…' : text; }
 function detailOf(r) { return r.data && typeof r.data.detail === 'string' ? r.data.detail : cut(r.text, 140); }
+function fmtDate(iso) { return iso ? new Date(iso).toLocaleString('pl-PL', { dateStyle: 'short', timeStyle: 'short' }) : '–'; }
+function staffKey() { return ($('staff-key') && $('staff-key').value.trim()) || ''; }
 
 // ------------------------------------------------------------- zapytania i log
 
-async function call(method, path, body, silent) {
+// opts.asClient: bez klucza obsługi (widok klienta zawsze tak); opts.key: inny klucz (test negatywny).
+async function call(method, path, body, silent, opts) {
+  opts = opts || {};
   const opt = { method: method, headers: {} };
   if (body !== undefined) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
+  const key = opts.key !== undefined ? opts.key : (opts.asClient || view === 'client' ? '' : staffKey());
+  if (key) opt.headers['X-Staff-Key'] = key;
   const t0 = performance.now();
   let res = null, text = '';
   try { res = await fetch(path, opt); text = await res.text(); } catch (e) { text = 'Błąd sieci: ' + e; }
@@ -286,7 +315,8 @@ async function call(method, path, body, silent) {
   try { out.data = JSON.parse(text); } catch (e) { /* nie JSON */ }
   if (negTrace && !silent) negTrace.push(out);
   if (!silent || $('log-bg').checked) {
-    logRows.unshift({ t: new Date().toLocaleTimeString('pl-PL'), method, path, status: out.status, cache: out.cache, gw: out.gw, ms: out.ms, text });
+    // „+klucz”: zapytanie wysłane z nagłówkiem X-Staff-Key (akcja obsługi).
+    logRows.unshift({ t: new Date().toLocaleTimeString('pl-PL'), method: method + (key ? ' +klucz' : ''), path, status: out.status, cache: out.cache, gw: out.gw, ms: out.ms, text });
     if (logRows.length > 300) logRows.pop();
     renderLog();
   }
@@ -397,6 +427,11 @@ function updateSummary() {
   let total = 0;
   for (const [label, v] of lines) { total += v; box.append(el('span', label), el('span', zl(v))); }
   box.append(el('span', 'Razem', 'tot'), el('span', zl(total), 'tot'));
+  if (chosen.policy) {
+    const dep = chosen.policy.deposits[chosen.scooter.category];
+    box.append(el('span', 'Szkoda do ' + zl(dep) + ' z kaucji, nadwyżka z polisy do ' + zl(chosen.policy.max_coverage_pln) +
+      ' · spóźnienie ' + zl(1.5 * pricing[chosen.scooter.category]) + ' za dzień', 'muted small'), el('span', ''));
+  }
   $('c-pay').disabled = !chosen.policy;
   $('c-pay').title = chosen.policy ? '' : 'Najpierw wybierz ubezpieczenie';
 }
@@ -414,16 +449,16 @@ async function payAndRide() {
   $('c-pay').disabled = true;
   $('c-progress').replaceChildren();
   const pid = rid(), iid = rid();
+  const done = { payment: false, insurance: false, paid: false };
   const steps = [
-    ['Wycena wypożyczenia', 'POST', '/api/payments', { id: pid, scooter_id: s.id, rental_days: days }],
+    ['Rezerwacja hulajnogi i wycena', 'POST', '/api/payments', { id: pid, scooter_id: s.id, rental_days: days }, 'payment'],
     ['Ubezpieczenie i kaucja', 'POST', '/api/insurances', {
       id: iid, payment_id: pid, policy_id: p.id,
       insured: { first_name: $('c-first').value.trim(), last_name: $('c-last').value.trim(), email: $('c-email').value.trim(), phone: $('c-phone').value.trim() }
-    }],
-    ['Płatność', 'POST', '/api/payments/' + pid + '/pay'],
-    ['Odblokowanie hulajnogi', 'POST', '/api/scooters/' + s.id + '/rent']
+    }, 'insurance'],
+    ['Płatność (wypożyczenie + składka + kaucja)', 'POST', '/api/payments/' + pid + '/pay', undefined, 'paid']
   ];
-  for (const [label, method, path, body] of steps) {
+  for (const [label, method, path, body, flag] of steps) {
     const li = progress(label, 'busy');
     const r = await call(method, path, body);
     li.remove();
@@ -431,17 +466,60 @@ async function payAndRide() {
     if (!r.ok) {
       progress(label + ': ' + r.status + ' ' + detailOf(r), 'err');
       flashText('Nie udało się wypożyczyć: ' + detailOf(r), false);
+      await rollback(done, pid, iid);
       $('c-pay').disabled = false;
       return;
     }
-    progress(label, 'ok');
+    done[flag] = true;
+    progress(flag === 'paid' ? label + ': pobrano ' + zl(r.data.total_amount) : label, 'ok');
   }
+  // Wypożyczenie startuje we flocie samo, po zdarzeniu PaymentCompleted (bez osobnego /rent).
+  const li = progress('Odblokowanie hulajnogi (PaymentCompleted → flota)', 'busy');
+  let rented = null;
+  for (let i = 0; i < 20 && !rented; i++) {
+    const r = await call('GET', '/api/scooters/' + s.id, undefined, true);
+    if (r.ok && r.data.status === 'rented' && r.data.rental_payment_id === pid) rented = r.data;
+    else await sleep(700);
+  }
+  li.remove();
+  progress(rented ? 'Hulajnoga odblokowana, zwrot do ' + fmtDate(rented.rental_due_at)
+    : 'Płatność przyjęta, flota jeszcze nie potwierdziła wypożyczenia (odśwież za chwilę)', rented ? 'ok' : 'busy');
   const list = loadRentals();
   list.unshift({ sid: s.id, pid: pid, iid: iid, name: s.name, serial: s.serial_number, category: s.category, days: days, at: new Date().toISOString() });
   saveRentals(list);
-  flashText('Miłej jazdy! Hulajnoga ' + s.name + ' jest odblokowana.', true);
+  flashText(rented ? 'Miłej jazdy! Hulajnoga ' + s.name + ' jest odblokowana.' : 'Płatność przyjęta - hulajnoga zaraz zostanie odblokowana.', true);
   chooseScooter(null);
   refresh();
+}
+
+// Rezygnacja po błędzie w połowie: najpierw ubezpieczenie (zdejmuje kaucję z płatności), potem płatność
+// (zwalnia rezerwację hulajnogi). Bez tego hulajnoga byłaby zablokowana do wygaśnięcia rezerwacji.
+async function rollback(done, pid, iid) {
+  if (done.paid || !done.payment) return;
+  if (done.insurance) await call('POST', '/api/insurances/' + iid + '/cancel');
+  const r = await call('POST', '/api/payments/' + pid + '/cancel');
+  progress(r.ok ? 'Rezerwacja zwolniona' : 'Nie udało się zwolnić rezerwacji (' + r.status + ') - wygaśnie sama', r.ok ? 'ok' : 'err');
+}
+
+function settlementBox(i, payment) {
+  const s = i.settlement, box = el('div', null, 'settle');
+  const sum = el('div', null, 'sum small');
+  const line = (label, value, cls) => sum.append(el('span', label), el('span', value, cls));
+  line('Kaucja', zl(i.deposit_amount));
+  if (s.repair_cost > 0) {
+    line('Koszt naprawy', zl(s.repair_cost));
+    line('  w tym z kaucji (udział własny)', '− ' + zl(s.customer_damage_share), 'neg');
+    if (s.insurer_payout > 0) line('  w tym ' + i.provider.split(' ')[0] + ' (polisa ' + i.policy_name + ')', zl(s.insurer_payout), 'pos');
+    if (s.uncovered_damage > 0) line('  ponad limit polisy', zl(s.uncovered_damage), 'neg');
+  }
+  if (s.late_days > 0) line('Spóźnienie ' + s.late_days + ' dni × 1,5 × ' + zl(i.daily_rate), '− ' + zl(s.late_fee), 'neg');
+  sum.append(el('span', 'Zwrot kaucji', 'tot'), el('span', zl(s.deposit_refund), 'tot pos'));
+  if (s.amount_due > 0) sum.append(el('span', 'Do dopłaty', 'tot'), el('span', zl(s.amount_due), 'tot neg'));
+  box.append(sum);
+  const closed = payment && payment.status === 'closed';
+  box.append(el('div', closed ? '✔ Płatność rozliczona ' + fmtDate(payment.settled_at) + (s.deposit_refund > 0 ? ' - zwrot przelany na Twoje konto.' : '.')
+    : '… Płatność czeka na rozliczenie (DepositSettled).', 'small ' + (closed ? 'ok' : 'muted')));
+  return box;
 }
 
 async function renderRentals() {
@@ -449,35 +527,40 @@ async function renderRentals() {
   if (!list.length) { box.replaceChildren(el('p', 'Brak wypożyczeń w tej przeglądarce.', 'muted')); return; }
   const cards = [];
   for (const rental of list.slice(0, 8)) {
-    const [ins, sc] = await Promise.all([
+    const [ins, sc, pay] = await Promise.all([
       call('GET', '/api/insurances/' + rental.iid, undefined, true),
-      call('GET', '/api/scooters/' + rental.sid, undefined, true)
+      call('GET', '/api/scooters/' + rental.sid, undefined, true),
+      call('GET', '/api/payments/' + rental.pid, undefined, true)
     ]);
     const card = el('div', null, 'card rental');
     const head = el('div', null, 'row');
     head.style.justifyContent = 'space-between';
     const title = el('div'); title.append(el('b', rental.name + ' '), cat(rental.category), el('span', '  SN ' + rental.serial + ' · ' + rental.days + ' dni', 'muted small mono'));
     head.append(title);
-    const i = ins.ok ? ins.data : null, scooter = sc.ok ? sc.data : null;
+    const i = ins.ok ? ins.data : null, scooter = sc.ok ? sc.data : null, payment = pay.ok ? pay.data : null;
     const dep = i ? i.deposit_status : null;
+    const riding = dep === 'held' && scooter && scooter.status === 'rented' && scooter.rental_payment_id === rental.pid;
+    const late = riding && scooter.rental_due_at && new Date(scooter.rental_due_at) < new Date();
     let phase;
     if (!i) phase = pill('dane ubezpieczenia niedostępne (' + ins.status + ')', 'p-err');
-    else if (dep === 'returned') phase = pill('zakończone · kaucja zwrócona', 'p-ok');
-    else if (dep === 'retained') phase = pill('zakończone · kaucja zatrzymana (uszkodzenia)', 'p-err');
-    else if (dep === 'held' && scooter && scooter.status === 'rented') phase = pill('jazda trwa', 'p-info');
+    else if (i.settlement) phase = pill('zakończone · kaucja ' + DEPOSIT[dep][0], DEPOSIT[dep][1]);
+    else if (riding) phase = pill(late ? 'jazda trwa · PO TERMINIE' : 'jazda trwa', late ? 'p-err' : 'p-info');
+    else if (dep === 'held' && payment && payment.status === 'paid' && scooter && scooter.status === 'reserved') phase = pill('odblokowywanie…', 'p-mute');
     else if (dep === 'held') phase = pill('zwrócona · czeka na przegląd', 'p-warn');
     else phase = pill(DEPOSIT[dep] ? DEPOSIT[dep][0] : dep, 'p-mute');
     head.append(phase);
     card.append(head);
     if (i) {
       const s = el('div', null, 'small');
-      s.append(el('span', 'Polisa ' + i.policy_name + ' · wypożyczenie ' + zl(i.rental_amount) + ' · składka ' + zl(i.premium) + ' · kaucja ' + zl(i.deposit_amount) + ' '),
-        pill(DEPOSIT[dep][0], DEPOSIT[dep][1]));
+      s.append(el('span', 'Polisa ' + i.policy_name + ' · wypożyczenie ' + zl(i.rental_amount) + ' · składka ' + zl(i.premium) +
+        ' · kaucja ' + zl(i.deposit_amount) + ' · zapłacono ' + zl(i.total_due) + ' '));
       card.append(s);
-      if (dep === 'retained') card.append(el('p', 'Przegląd #' + i.inspection_job_id + ' wykazał uszkodzenia' +
-        (i.damage_description ? ': „' + i.damage_description + '”' : '') + '. Kaucja pokrywa naprawę.', 'small err'));
+      if (riding) card.append(el('div', 'Zwrot do ' + fmtDate(scooter.rental_due_at) +
+        (late ? ' - termin minął, każdy rozpoczęty dzień kosztuje ' + zl(1.5 * i.daily_rate) + ' z kaucji.' : ''), 'small ' + (late ? 'err' : 'muted')));
+      if (i.damage_description) card.append(el('p', 'Przegląd #' + i.inspection_job_id + ' wykazał uszkodzenia: „' + i.damage_description + '”.', 'small err'));
+      if (i.settlement) card.append(settlementBox(i, payment));
     }
-    if (dep === 'held' && scooter && scooter.status === 'rented') {
+    if (riding) {
       const b = el('button', 'Zwróć hulajnogę', 'primary');
       b.style.marginTop = '8px';
       b.onclick = async () => { b.disabled = true; await act('Zwrot hulajnogi ' + rental.name, 'POST', '/api/scooters/' + rental.sid + '/return'); };
@@ -496,9 +579,10 @@ function emptyRow(tb, cols, text) { const tr = el('tr'), td = el('td', text || '
 function btn(label, handler, cls) { const b = el('button', label, cls); b.onclick = handler; return b; }
 
 async function loadStaff() {
-  const [jobs, fleet, ins, pol] = await Promise.all([
+  const [jobs, fleet, ins, pol, pays] = await Promise.all([
     call('GET', '/api/jobs', undefined, true), call('GET', '/api/scooters', undefined, true),
-    call('GET', '/api/insurances', undefined, true), call('GET', '/api/policies', undefined, true)
+    call('GET', '/api/insurances', undefined, true), call('GET', '/api/policies', undefined, true),
+    call('GET', '/api/payments', undefined, true)
   ]);
   const order = { in_progress: 0, pending: 1, completed: 2 };
   const sorted = jobs.ok ? jobs.data.slice().sort((a, b) => order[a.status] - order[b.status] || b.id - a.id) : [];
@@ -511,25 +595,33 @@ async function loadStaff() {
     const tr = el('tr'), actions = el('td');
     if (j.status === 'pending') actions.append(btn('Rozpocznij', () => act('Przegląd #' + j.id, 'POST', '/api/jobs/' + j.id + '/start')));
     if (j.status === 'in_progress') {
-      // Opis usterki: wpisywany przed kliknięciem „Uszkodzona”; szkic przeżywa odświeżanie tabeli co 5 s.
+      // Opis usterki i wycena naprawy: wpisywane przed „Uszkodzona”; szkic przeżywa odświeżanie tabeli co 5 s.
+      const draft = damageDrafts[j.id] || (damageDrafts[j.id] = { text: '', cost: '' });
       const note = el('textarea');
       note.rows = 2; note.maxLength = 500; note.className = 'dmg';
       note.placeholder = 'Co jest nie tak? (wymagane przy „Uszkodzona”)';
-      note.value = damageDrafts[j.id] || '';
-      note.oninput = () => { damageDrafts[j.id] = note.value; };
+      note.value = draft.text;
+      note.oninput = () => { draft.text = note.value; };
+      const cost = el('input', null, 'dmg');
+      cost.type = 'number'; cost.min = '1'; cost.max = '50000'; cost.step = '0.01';
+      cost.placeholder = 'koszt naprawy zł';
+      cost.value = draft.cost;
+      cost.oninput = () => { draft.cost = cost.value; };
       const damaged = async () => {
-        const text = note.value.trim();
+        const text = note.value.trim(), amount = Number(cost.value);
         if (text.length < 3) { flashText('Przegląd #' + j.id + ': opisz usterkę (min. 3 znaki), zanim oznaczysz hulajnogę jako uszkodzoną.', false); note.focus(); return; }
-        const r = await act('Przegląd #' + j.id + ': uszkodzona', 'POST', '/api/jobs/' + j.id + '/complete', { result: 'damaged', damage_description: text });
+        if (!(amount > 0)) { flashText('Przegląd #' + j.id + ': wyceń naprawę - od kosztu zależy rozliczenie kaucji klienta.', false); cost.focus(); return; }
+        const r = await act('Przegląd #' + j.id + ': uszkodzona', 'POST', '/api/jobs/' + j.id + '/complete', { result: 'damaged', damage_description: text, repair_cost: amount });
         if (r.ok) delete damageDrafts[j.id];
       };
-      actions.append(note, el('br'),
+      actions.append(note, cost, el('br'),
         btn('Sprawna', () => act('Przegląd #' + j.id + ': sprawna', 'POST', '/api/jobs/' + j.id + '/complete', { result: 'ok' })),
         btn('Uszkodzona', damaged, 'danger'));
     }
     const res = j.result ? pill(j.result === 'ok' ? 'sprawna' : 'uszkodzona', j.result === 'ok' ? 'p-ok' : 'p-err') : el('span', '–', 'muted');
     const resTd = el('td'); resTd.append(res);
     if (j.damage_description) resTd.append(el('div', j.damage_description, 'small err'));
+    if (j.repair_cost) resTd.append(el('div', 'wycena ' + zl(j.repair_cost), 'small'));
     if (j.scooter_status_after) resTd.append(el('div', '→ ' + (STATUS_PL[j.scooter_status_after] || j.scooter_status_after), 'muted small'));
     const st = el('td'); st.append(pill(JOB_PL[j.status], j.status === 'completed' ? 'p-ok' : j.status === 'in_progress' ? 'p-info' : 'p-warn'));
     tr.append(el('td', j.id), el('td', j.scooter_id), el('td', j.description), st, resTd, actions);
@@ -555,6 +647,11 @@ async function loadStaff() {
     const tr = el('tr'), c = el('td'), st = el('td'), sv = el('td');
     c.append(cat(s.category));
     st.append(pill(STATUS_PL[s.status] || s.status, STATUS_PILL[s.status] || 'p-mute'));
+    if (s.status === 'reserved') st.append(el('div', 'płatność #' + s.reserved_payment_id + ' do ' + fmtDate(s.reserved_until), 'muted small'));
+    if (s.status === 'rented' && s.rental_due_at) {
+      const late = new Date(s.rental_due_at) < new Date();
+      st.append(el('div', (late ? 'PO TERMINIE, ' : '') + 'zwrot do ' + fmtDate(s.rental_due_at), 'small ' + (late ? 'err' : 'muted')));
+    }
     const bar = el('span', null, 'bar' + (s.rentals_since_service >= SERVICE_INTERVAL ? ' full' : ''));
     const fill = el('i'); fill.style.width = Math.min(100, 100 * s.rentals_since_service / SERVICE_INTERVAL) + '%'; bar.append(fill);
     sv.append(bar, el('span', s.rentals_since_service + '/' + SERVICE_INTERVAL, 'small'));
@@ -563,20 +660,46 @@ async function loadStaff() {
   }
 
   const td = $('s-deposits'); td.replaceChildren();
-  if (!ins.ok) emptyRow(td, 8, 'Insurance niedostępny (' + ins.status + ')');
+  if (ins.status === 403) emptyRow(td, 8, 'Brak albo błędny klucz obsługi (403) - lista zawiera dane osobowe klientów.');
+  else if (!ins.ok) emptyRow(td, 8, 'Insurance niedostępny (' + ins.status + ')');
   else if (!ins.data.length) emptyRow(td, 8, 'Brak ubezpieczeń.');
   else for (const i of ins.data.slice().reverse()) {
     const tr = el('tr'), st = el('td'), d = DEPOSIT[i.deposit_status] || [i.deposit_status, 'p-mute'];
     st.append(pill(d[0], d[1]));
     if (i.damage_description) st.append(el('div', i.damage_description, 'small err'));
     const who = el('td'); who.append(el('div', i.insured.first_name + ' ' + i.insured.last_name), el('div', i.insured.email + ' · ' + i.insured.phone, 'muted small'));
+    const settle = el('td', null, 'small');
+    if (i.settlement) {
+      const s = i.settlement;
+      settle.append(el('div', 'zwrot ' + zl(s.deposit_refund) + ' · potrącono ' + zl(s.deposit_deducted)));
+      if (s.repair_cost) settle.append(el('div', 'naprawa ' + zl(s.repair_cost) + ' (ZGON ' + zl(s.insurer_payout) + ')', 'muted'));
+      if (s.late_days) settle.append(el('div', 'spóźnienie ' + s.late_days + ' dni: ' + zl(s.late_fee), 'muted'));
+      if (s.amount_due) settle.append(el('div', 'dopłata ' + zl(s.amount_due), 'err'));
+    } else settle.append(el('span', '–', 'muted'));
     tr.append(el('td', i.id), who, el('td', i.scooter_id + ' (' + i.category + ')'), el('td', i.policy_name),
-      el('td', zl(i.rental_amount)), el('td', zl(i.premium)), el('td', zl(i.deposit_amount)), st);
+      el('td', zl(i.total_due)), el('td', zl(i.deposit_amount)), st, settle);
     td.append(tr);
   }
 
+  const tpay = $('s-payments'); tpay.replaceChildren();
+  if (!pays.ok) emptyRow(tpay, 8, 'Payment niedostępny (' + pays.status + ')');
+  else if (!pays.data.length) emptyRow(tpay, 8, 'Brak płatności.');
+  else for (const p of pays.data.slice().reverse().slice(0, 30)) {
+    const tr = el('tr'), st = el('td'), res = el('td', null, 'small'), ps = PAYMENT_PL[p.status] || [p.status, 'p-mute'];
+    st.append(pill(ps[0], ps[1]));
+    if (p.status === 'pending' && p.reserved_until) st.append(el('div', 'rezerwacja do ' + fmtDate(p.reserved_until), 'muted small'));
+    if (p.status === 'closed') {
+      res.append(el('div', 'zwrot ' + zl(p.deposit_refund), 'ok'));
+      if (p.amount_due) res.append(el('div', 'dopłata ' + zl(p.amount_due), 'err'));
+    } else res.append(el('span', '–', 'muted'));
+    tr.append(el('td', p.id), el('td', p.scooter_id + ' (' + p.category + ')'), el('td', p.rental_days), el('td', zl(p.amount)),
+      el('td', p.insurance_id ? zl(p.premium) + ' + ' + zl(p.deposit) : 'brak ubezpieczenia', p.insurance_id ? '' : 'muted'),
+      el('td', zl(p.total_amount)), st, res);
+    tpay.append(tr);
+  }
+
   const tp = $('s-policies'); tp.replaceChildren();
-  if (!pol.ok) emptyRow(tp, 7, 'Policy Service niedostępny (' + pol.status + ')');
+  if (!pol.ok) emptyRow(tp, 8, 'Policy Service niedostępny (' + pol.status + ')');
   else for (const p of pol.data) {
     const tr = el('tr'), st = el('td'), cats = el('td');
     st.append(pill(p.active ? 'aktywna' : 'wycofana', p.active ? 'p-ok' : 'p-mute'));
@@ -584,7 +707,7 @@ async function loadStaff() {
     for (const c of p.covered_categories) { cats.append(cat(c), document.createTextNode(' ')); }
     const name = el('td'); name.append(el('b', p.name), el('div', p.provider, 'muted small'));
     tr.append(el('td', p.id), name, el('td', p.conditions, 'small'), el('td', p.rate_percent + '%'),
-      el('td', [p.deposits.S, p.deposits.A, p.deposits.B, p.deposits.C].join(' / ') + ' zł', 'small'), cats, st);
+      el('td', [p.deposits.S, p.deposits.A, p.deposits.B, p.deposits.C].join(' / ') + ' zł', 'small'), el('td', zl(p.max_coverage_pln), 'small'), cats, st);
     tp.append(tr);
   }
 }
@@ -650,10 +773,20 @@ function insuranceBody(pid, policyId, insured) {
   return { id: rid(), payment_id: pid, policy_id: policyId || 2,
     insured: Object.assign({ first_name: 'Test', last_name: 'Negatywny', email: 'test@example.com', phone: '+48 600 000 000' }, insured || {}) };
 }
+async function insuredPayment(category) {
+  const x = await newPayment(category), body = insuranceBody(x.pid);
+  await need('POST', '/api/insurances', body);
+  return Object.assign(x, { iid: body.id });
+}
+async function paidRental(category) {
+  const x = await insuredPayment(category);
+  await need('POST', '/api/payments/' + x.pid + '/pay');
+  await waitFor(async () => { const r = await call('GET', '/api/scooters/' + x.sid, undefined, true); return r.ok && r.data.status === 'rented'; },
+    'startu wypożyczenia (PaymentCompleted)');
+  return x;
+}
 async function returnedInspection() {
-  const { sid, pid } = await newPayment('B');
-  await need('POST', '/api/payments/' + pid + '/pay');
-  await need('POST', '/api/scooters/' + sid + '/rent');
+  const { sid } = await paidRental('B');
   await need('POST', '/api/scooters/' + sid + '/return');
   const job = await waitFor(async () => {
     const r = await call('GET', '/api/jobs?type=inspection&scooter_id=' + sid, undefined, true);
@@ -674,16 +807,16 @@ const NEG = [
     run: async () => { const { pid } = await newPayment('C'); return call('POST', '/api/insurances', insuranceBody(pid, 3)); } },
   { name: 'Polisa, której nie ma w katalogu', expect: 404, why: 'Policy Service odpowiada 404 na wycenę nieistniejącej polisy.',
     run: async () => { const { pid } = await newPayment('B'); return call('POST', '/api/insurances', insuranceBody(pid, 999)); } },
-  { name: 'Ubezpieczenie opłaconej płatności', expect: 409, why: 'Kaucję pobiera się przed płatnością, więc płatność musi być pending.',
-    run: async () => { const { pid } = await newPayment('B'); await need('POST', '/api/payments/' + pid + '/pay'); return call('POST', '/api/insurances', insuranceBody(pid)); } },
-  { name: 'Drugie ubezpieczenie tej samej płatności', expect: 409, why: 'Jedna płatność ma najwyżej jedno aktywne ubezpieczenie.',
-    run: async () => { const { pid } = await newPayment('B'); await need('POST', '/api/insurances', insuranceBody(pid)); return call('POST', '/api/insurances', insuranceBody(pid)); } },
+  { name: 'Ubezpieczenie opłaconej płatności', expect: 409, why: 'Kaucję dopisuje się przed płatnością, więc płatność musi być pending.',
+    run: async () => { const { pid } = await insuredPayment('B'); await need('POST', '/api/payments/' + pid + '/pay'); return call('POST', '/api/insurances', insuranceBody(pid)); } },
+  { name: 'Drugie ubezpieczenie tej samej płatności', expect: 409, why: 'Jedna płatność ma najwyżej jedno aktywne ubezpieczenie (pilnuje tego też Payment).',
+    run: async () => { const { pid } = await insuredPayment('B'); return call('POST', '/api/insurances', insuranceBody(pid)); } },
   { name: 'Anulowanie po płatności', expect: 409, why: 'Po płatności kaucja jest zablokowana, ubezpieczenia nie można anulować.',
     run: async () => {
-      const { pid } = await newPayment('B'), body = insuranceBody(pid);
-      await need('POST', '/api/insurances', body); await need('POST', '/api/payments/' + pid + '/pay');
-      await waitFor(async () => { const r = await call('GET', '/api/insurances/' + body.id, undefined, true); return r.ok && r.data.deposit_status === 'held'; }, 'kaucji held');
-      return call('POST', '/api/insurances/' + body.id + '/cancel');
+      const { pid, iid } = await insuredPayment('B');
+      await need('POST', '/api/payments/' + pid + '/pay');
+      await waitFor(async () => { const r = await call('GET', '/api/insurances/' + iid, undefined, true); return r.ok && r.data.deposit_status === 'held'; }, 'kaucji held');
+      return call('POST', '/api/insurances/' + iid + '/cancel');
     } },
   { name: 'Polisa ze stawką 0%', expect: 422, why: 'Pydantic w Policy Service: rate_percent > 0.',
     run: () => call('POST', '/api/policies', { id: rid(), provider: 'X', name: 'X', conditions: 'X', rate_percent: 0,
@@ -698,6 +831,9 @@ const NEG = [
     run: async () => { const { job } = await returnedInspection(); await need('POST', '/api/jobs/' + job.id + '/start'); return call('POST', '/api/jobs/' + job.id + '/complete'); } },
   { name: 'Uszkodzona hulajnoga bez opisu usterki', expect: 422, why: 'Przy wyniku damaged obsługa musi wpisać, co jest nie tak (min. 3 znaki).',
     run: async () => { const { job } = await returnedInspection(); await need('POST', '/api/jobs/' + job.id + '/start'); return call('POST', '/api/jobs/' + job.id + '/complete', { result: 'damaged' }); } },
+  { name: 'Uszkodzona hulajnoga bez wyceny naprawy', expect: 422, why: 'Bez kosztu naprawy Insurance nie rozliczy kaucji (udział własny, wypłata ZGON).',
+    run: async () => { const { job } = await returnedInspection(); await need('POST', '/api/jobs/' + job.id + '/start');
+      return call('POST', '/api/jobs/' + job.id + '/complete', { result: 'damaged', damage_description: 'Pęknięty błotnik' }); } },
   { name: 'Zakończenie bez rozpoczęcia', expect: 409, why: 'Maszyna stanów: z pending można tylko wystartować.',
     run: async () => { const sid = await newScooter(), id = rid(); await need('POST', '/api/jobs', { id: id, scooter_id: sid, description: 'Test' }); return call('POST', '/api/jobs/' + id + '/complete'); } },
 
@@ -710,12 +846,28 @@ const NEG = [
     run: () => call('POST', '/api/scooters', { id: rid(), serial_number: 'NEG-D-' + rid(), name: 'X', model: 'X', category: 'D' }) },
   { name: 'Wypożyczenie na 31 dni', expect: 422, why: 'Okres wypożyczenia: 1–30 dni.',
     run: () => call('POST', '/api/payments', { id: rid(), scooter_id: 1, rental_days: 31 }) },
-  { name: 'Płatność za wypożyczoną hulajnogę', expect: 409, why: 'Payment sprawdza we flocie, czy hulajnoga jest dostępna.',
+  { name: 'Płatność za wypożyczoną hulajnogę', expect: 409, why: 'Payment rezerwuje hulajnogę we flocie; wypożyczonej nie da się zarezerwować.',
     run: async () => { const sid = await newScooter(); await need('POST', '/api/scooters/' + sid + '/rent'); return call('POST', '/api/payments', { id: rid(), scooter_id: sid, rental_days: 1 }); } },
+  { name: 'Drugi klient płaci za zarezerwowaną hulajnogę', expect: 409, why: 'Rezerwacja: tylko jedna płatność na hulajnogę, druga dostaje 409 od razu, nie po zapłacie.',
+    run: async () => { const { sid } = await newPayment('B'); return call('POST', '/api/payments', { id: rid(), scooter_id: sid, rental_days: 1 }); } },
+  { name: 'Płatność bez ubezpieczenia', expect: 409, why: 'Wypożyczenie wymaga ubezpieczenia z kaucją (Payment pobiera całość: wypożyczenie + składka + kaucja).',
+    run: async () => { const { pid } = await newPayment('B'); return call('POST', '/api/payments/' + pid + '/pay'); } },
+  { name: 'Anulowanie płatności z aktywnym ubezpieczeniem', expect: 409, why: 'Najpierw trzeba anulować ubezpieczenie (zdejmuje kaucję), potem płatność.',
+    run: async () => { const { pid } = await insuredPayment('B'); return call('POST', '/api/payments/' + pid + '/cancel'); } },
   { name: 'Wypożyczenie hulajnogi czekającej na przegląd', expect: 409, why: 'Po zwrocie hulajnoga ma status inspection do zakończenia przeglądu.',
     run: async () => { const sid = await newScooter(); await need('POST', '/api/scooters/' + sid + '/rent'); await need('POST', '/api/scooters/' + sid + '/return'); return call('POST', '/api/scooters/' + sid + '/rent'); } },
   { name: 'Opłacenie płatności drugi raz', expect: 409, why: 'Płatność paid nie może być opłacona ponownie (i nie wyśle drugiego zdarzenia).',
-    run: async () => { const { pid } = await newPayment(); await need('POST', '/api/payments/' + pid + '/pay'); return call('POST', '/api/payments/' + pid + '/pay'); } },
+    run: async () => { const { pid } = await insuredPayment('B'); await need('POST', '/api/payments/' + pid + '/pay'); return call('POST', '/api/payments/' + pid + '/pay'); } },
+
+  { group: 'Role: klient a obsługa (API Gateway)' },
+  { name: 'Klient kończy przegląd jako „sprawna”', expect: 403, why: 'Bez klucza obsługi klient mógłby sam odzyskać kaucję za rozbitą hulajnogę.',
+    run: () => call('POST', '/api/jobs/1/complete', { result: 'ok' }, false, { asClient: true }) },
+  { name: 'Klient pobiera listę wszystkich ubezpieczeń', expect: 403, why: 'Lista zawiera dane osobowe wszystkich klientów.',
+    run: () => call('GET', '/api/insurances', undefined, false, { asClient: true }) },
+  { name: 'Klient dopisuje sobie kaucję 0 zł', expect: 403, why: 'Dopisanie kaucji do płatności to endpoint wewnętrzny (woła go Insurance przez Eurekę).',
+    run: () => call('POST', '/api/payments/1/insurance', { insurance_id: 1, premium: 0, deposit: 0 }, false, { asClient: true }) },
+  { name: 'Błędny klucz obsługi', expect: 403, why: 'Bramka porównuje klucz z STAFF_API_KEY i odrzuca inny.',
+    run: () => call('POST', '/api/scooters', { id: rid(), serial_number: 'NEG-KEY-' + rid(), name: 'X', model: 'X', category: 'A' }, false, { key: 'zgaduje-klucz' }) },
   { name: 'Nieznana ścieżka w bramce', expect: 404, why: 'Żadna trasa w API Gateway nie pasuje do tego adresu.',
     run: () => call('GET', '/api/nie-ma-takiej-sciezki') }
 ];
@@ -811,6 +963,11 @@ function showSubtab(name) {
 }
 
 function wire() {
+  // Klucz obsługi tylko w tej karcie przeglądarki (sessionStorage); domyślnie klucz pokazowy z compose.yaml.
+  let saved = null;
+  try { saved = sessionStorage.getItem(STAFF_KEY); } catch (e) { /* bez pamięci przeglądarki */ }
+  $('staff-key').value = saved !== null ? saved : 'obsluga-lab7';
+  $('staff-key').onchange = () => { try { sessionStorage.setItem(STAFF_KEY, staffKey()); } catch (e) { /* */ } loadStaff(); };
   $('c-filter').onchange = loadClientScooters;
   $('c-days').oninput = () => { updateSummary(); if (chosen.scooter) loadClientPolicies(); };
   $('c-pay').onclick = payAndRide;

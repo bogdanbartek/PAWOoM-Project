@@ -30,6 +30,12 @@ class ScooterRow(Base):
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="available")
     # LAB7: liczba wypożyczeń od ostatniego serwisu (serwis okresowy co N wypożyczeń).
     rentals_since_service: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    # LAB7: rezerwacja na czas płatności i bieżące wypożyczenie z terminem zwrotu (ISO 8601, UTC).
+    reserved_payment_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    reserved_until: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    rental_payment_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    rented_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    rental_due_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
 
 
 # --- LAB5: skutek zdarzenia PaymentCompleted i idempotentność konsumenta -------------

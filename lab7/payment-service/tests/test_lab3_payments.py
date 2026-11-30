@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 
 from app.main import create_app
 from app.messaging import InMemoryEventBroker
-from tests.conftest import PAYMENT_1, SCOOTER, FakeEurekaClient, payment_body
+from tests.conftest import PAYMENT_1, SCOOTER, FakeEurekaClient, insure, payment_body
 
 
 def run(fake, method, path, **kwargs):
@@ -32,7 +32,9 @@ def test_create_payment_discovers_scooter_service_by_name():
 
     assert response.status_code == 201
     assert response.json() == PAYMENT_1
-    assert fake.calls == [("SCOOTER-SERVICE", "/scooters/1", "json", 3)]
+    # LAB7: zamiast samego odczytu - rezerwacja hulajnogi dla tej płatności.
+    assert fake.calls == [("SCOOTER-SERVICE", "/scooters/1/reserve", "json", 3)]
+    assert fake.requests == [("POST", "/scooters/1/reserve", {"payment_id": 1, "minutes": 15})]
     assert payments == [response.json()]
     assert fake.starts == fake.stops == 1
 
@@ -44,7 +46,7 @@ def test_create_payment_for_missing_scooter_returns_404_and_stores_nothing():
 
     assert response.status_code == 404
     assert response.json() == {"detail": "Scooter not found"}
-    assert fake.calls == [("SCOOTER-SERVICE", "/scooters/999", "json", 3)]
+    assert fake.calls == [("SCOOTER-SERVICE", "/scooters/999/reserve", "json", 3)]
     assert payments == []
 
 
@@ -61,7 +63,7 @@ def test_create_payment_returns_503_when_scooter_service_is_down(error):
     assert fake.starts == fake.stops == 1
 
 
-@pytest.mark.parametrize("code", [500, 400, 409])
+@pytest.mark.parametrize("code", [500, 400, 422])
 def test_other_dependency_http_error_maps_to_502(code):
     fake = FakeEurekaClient(error=http_error(code))
 
@@ -108,6 +110,7 @@ def test_duplicate_payment_returns_409_and_keeps_original(client, eureka_fake):
 
 def test_pay_rule_pending_to_paid_only_once(client):
     client.post("/payments", json=payment_body())
+    insure(client)
 
     paid = client.post("/payments/1/pay")
     again = client.post("/payments/1/pay")

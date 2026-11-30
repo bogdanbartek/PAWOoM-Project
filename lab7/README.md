@@ -1608,7 +1608,7 @@ W LAB5–LAB6 zdarzenia odbierało się ręcznie (`POST …/consume`). W LAB7 ka
 - **Błędna treść** (brak pola, zły typ, niepoprawny JSON, nieznana hulajnoga): `basic_nack(requeue=False)`. Kolejki mają argument `x-dead-letter-exchange: pawoom.dead-letter`, więc wiadomość trafia do kolejki `pawoom.dead-letter`. Usuwa to problem „zatrutej wiadomości” z LAB6, która wracała na początek kolejki i blokowała resztę.
 - **Błąd chwilowy** (np. wyjątek po stronie usługi): `basic_nack(requeue=True)` i sekunda przerwy.
 - **Brak RabbitMQ przy starcie albo zerwane połączenie**: ponowna próba co 5 s, razem z ponownym `queue_bind`. Usuwa ograniczenie z sekcji 38 („kod nie ponawia powiązania samodzielnie”).
-- Stan w pamięci Insurance i Maintenance jest chroniony `threading.Lock`, bo zapisują go równocześnie żądania HTTP i wątki konsumentów.
+- Stan Insurance, Maintenance i Payment jest chroniony blokadą połączoną z transakcją SQLite (`Database.transaction()` w `storage.py`, sekcja 48.5), bo zapisują go równocześnie żądania HTTP i wątki konsumentów.
 - Kolejność kroków przy zakończeniu przeglądu jest odporna na ponowienia: wynik do floty, publikacja `InspectionCompleted`, zapis `completed`. Każdy wykonany krok jest zapisany na zleceniu, więc ponowienie po 503 nie wysyła wyniku do floty drugi raz.
 
 ## 46. Uruchomienie, testy i wyniki
@@ -1626,15 +1626,17 @@ W przeglądarce: **Klient** (wybór hulajnogi → dni → polisa → dane → �
 
 | Usługa | Wynik |
 |---|---|
-| scooter-service | 55 passed (w tym 5 testów konsumenta w tle i DLQ na atrapie kanału) |
-| payment-service | 31 passed |
-| policy-service | 23 passed |
-| insurance-service | 38 passed |
-| maintenance-service | 39 passed |
+| scooter-service | 70 passed (w tym rezerwacja, wygasanie, start wypożyczenia po PaymentCompleted, zwrot po terminie, migracja starej bazy, flota startowa) |
+| payment-service | 45 passed (w tym kaucja w płatności, anulowanie, DepositSettled, trwałość) |
+| policy-service | 24 passed |
+| insurance-service | 59 passed (w tym `settlement.py`, DepositSettled, rollback przy awarii brokera, trwałość kaucji) |
+| maintenance-service | 54 passed (w tym wycena naprawy, dni spóźnienia, trwałość zleceń) |
 
-**Testy integracyjne** przez bramkę kontenerów (`python -m pytest tests/integration -q`): **11 passed**. Obejmują pełny przepływ klienta (kaucja zwrócona), uszkodzoną hulajnogę (kaucja zatrzymana, serwis, powrót do floty), serwis okresowy po 3 wypożyczeniach, zepsute zdarzenie w `pawoom.dead-letter` i sfałszowany duplikat `InspectionCompleted`. Testy czekają na skutek zdarzeń, bo konsumpcja działa w tle.
+**Testy integracyjne** przez bramkę kontenerów (`python -m pytest tests/integration -q`): **19 passed** (2026-11-30). Obejmują pełny przepływ klienta, uszkodzoną hulajnogę i serwis, serwis okresowy, DLQ, duplikat `InspectionCompleted`, a z sekcji 48: rezerwację (drugi klient 409), płatność za całość, anulowanie przed zapłatą, rozliczenie szkody ponad kaucję (ZGON 450 zł, płatność `closed`), częściowy zwrot kaucji, pełny zwrot oraz role (8 endpointów → 403 bez klucza, przepływ klienta działa bez klucza). Testy czekają na skutek zdarzeń, bo konsumpcja działa w tle. Zaraz po `docker compose restart` usług pierwszy przebieg może mieć błędy, dopóki usługi nie odświeżą rejestru Eureki i nie połączą się z RabbitMQ (ok. 30–60 s).
 
-**Testy negatywne w GUI:** 22 z 22 zgodnych z oczekiwanym kodem, w tym „uszkodzona hulajnoga bez opisu usterki” → 422 (uruchomione na działającym systemie 2026-11-29).
+**Testy negatywne w GUI:** 30 z 30 zgodnych z oczekiwanym kodem (2026-11-30), w tym nowe: druga rezerwacja → 409, płatność bez ubezpieczenia → 409, uszkodzona bez wyceny → 422 i cztery testy ról → 403.
+
+**Trwałość (ręcznie, 2026-11-30):** `docker compose restart payment-service insurance-service maintenance-service policy-service` → po restarcie wszystkie rekordy na miejscu (15 płatności, 12 ubezpieczeń, 14 zleceń, 3 polisy). Przy tej próbie wyszedł błąd bramki: kontenery dostały po restarcie inne adresy IP, a resolver Netty trzymał stary adres z DNS Dockera przez 600 s (500 `Connection refused`). Poprawka: `DnsRefreshConfig` (resolver JVM) i `networkaddress.cache.ttl=5` w `GatewayApplication`; po niej bramka trafia pod nowy adres po ok. 3 s.
 
 **Uwaga z weryfikacji.** Po nagłym zamknięciu Docker Desktop kontener RabbitMQ nie wystartował (`Error when reading /var/lib/rabbitmq/.erlang.cookie: eacces` w logu). Pomogło `docker compose rm -sfv rabbitmq` i `docker compose up -d`, czyli nowy kontener z nowym anonimowym wolumenem; dane floty na `scooter_data` zostają.
 
@@ -1642,9 +1644,120 @@ W przeglądarce: **Klient** (wybór hulajnogi → dni → polisa → dane → �
 
 ## 47. Ograniczenia LAB7
 
-- Insurance, Payment, Maintenance i Policy trzymają dane w pamięci procesu. Restart Insurance gubi kaucje `held`, więc zaległe `InspectionCompleted` trafią do licznika `unmatched`. Rozwiązanie: trwała baza jak we flocie.
-- Publikacja „przed commitem” (zwrot hulajnogi, opłacenie płatności) to nie jest Transactional Outbox: awaria między publikacją a zapisem może dać zdarzenie bez zmiany stanu.
-- Nie ma rezerwacji hulajnogi między wyceną a `rent`. Dwie płatności dla tej samej hulajnogi są możliwe, a drugie `rent` dostanie 409 (płatność zostaje opłacona bez wypożyczenia).
-- Orkiestrację wypożyczenia (płatność → ubezpieczenie → `pay` → `rent`) wykonuje frontend. Przy błędzie w środku sekwencji nie ma kompensacji; produkcyjnie zrobiłby to osobny serwis-orkiestrator (Saga z orkiestracją) albo BFF.
-- `guest/guest` w RabbitMQ i brak uwierzytelniania klienta są akceptowalne tylko przy dostępie z pętli zwrotnej hosta. Dane osobowe (imię, nazwisko, e-mail, telefon) nie są szyfrowane.
+Stan po zmianach z sekcji 48 (pierwsza wersja tej listy dotyczyła LAB7 sprzed tych zmian):
+
+- ~~Dane Insurance, Payment, Maintenance i Policy w pamięci procesu~~ → SQLite na wolumenach (48.5).
+- ~~Brak rezerwacji hulajnogi między wyceną a `rent`~~ → rezerwacja przy tworzeniu płatności, wypożyczenie startuje samo po `PaymentCompleted` (48.3).
+- ~~Brak kompensacji przy błędzie w środku sekwencji~~ → frontend anuluje ubezpieczenie i płatność, co zwalnia rezerwację; bez tego rezerwacja i tak wygasa po 15 minutach (48.3).
+- Publikacja „przed commitem” (zwrot hulajnogi, opłacenie płatności, rozliczenie kaucji) to nie jest Transactional Outbox: awaria między publikacją a zapisem może dać zdarzenie bez zmiany stanu. Konsumenci są idempotentni, więc ponowienie nie dubluje skutku.
+- Wyjątkowo rzadki przypadek: `PaymentCompleted` dociera po wygaśnięciu rezerwacji, a hulajnogę zdążył zarezerwować ktoś inny. Flota zapisuje to jako `conflict` w logu i nie wydaje hulajnogi; zwrot pieniędzy w takim przypadku nie jest zautomatyzowany.
+- Klucz obsługi to jeden wspólny klucz pokazowy w `compose.yaml`, a nie konta pracowników (OAuth2/JWT). `guest/guest` w RabbitMQ jest akceptowalne tylko przy dostępie z pętli zwrotnej hosta. Dane osobowe nie są szyfrowane.
+- Wypłata ubezpieczyciela (`insurer_payout`) jest tylko wyliczana i zapisywana w rozliczeniu; Policy Service nie przyjmuje zgłoszeń szkód.
 - Historia „Moje wypożyczenia” w GUI jest zapisywana w przeglądarce (`localStorage`), bo system nie ma kont klientów.
+
+## 48. Sens biznesowy: pieniądze, szkody, rezerwacja, terminy, trwałość i role
+
+Po pierwszej wersji LAB7 przepływ działał technicznie, ale w kilku miejscach tylko „na papierze”: płatność pobierała samą kwotę wypożyczenia (składki i kaucji nikt nie pobierał), „kaucja zwrócona” była tylko statusem, limit polisy nie był nigdzie używany, a klient tracił całą kaucję niezależnie od wielkości szkody. Poniższe zmiany zamykają te luki.
+
+### 48.1 Pieniądze przechodzą przez cały łańcuch (Insurance, Payment)
+
+1. Przy zawarciu ubezpieczenia Insurance dopisuje składkę i kaucję do płatności: `POST /payments/{id}/insurance {insurance_id, premium, deposit}` (HTTP przez Eurekę). Payment liczy `total_amount = amount + premium + deposit` i przyjmuje **jedno** ubezpieczenie na płatność, więc rozstrzyga wyścig dwóch równoległych ubezpieczeń.
+2. `POST /payments/{id}/pay` pobiera całość i wymaga ubezpieczenia z kaucją (bez niego 409 `Rental requires an insurance with a deposit`).
+3. Po przeglądzie Insurance publikuje **`DepositSettled`** (`insurance.deposit.settled`). Payment odbiera je w tle (kolejka `payment.deposit-events`) i zamyka płatność: `paid → closed`, z polami `deposit_deducted`, `deposit_refund`, `amount_due` i `settled_at`.
+4. Anulowanie przed zapłatą: najpierw `POST /insurances/{id}/cancel` (zdejmuje kaucję z płatności, `DELETE /payments/{id}/insurance/{insurance_id}`), potem `POST /payments/{id}/cancel` (zwalnia rezerwację hulajnogi).
+
+```
+Payment:  pending --pay--> paid --DepositSettled--> closed
+          pending --cancel--> cancelled        pending --pay po czasie rezerwacji--> expired
+```
+
+### 48.2 Szkoda i polisa (Maintenance, Insurance, Policy)
+
+Przy wyniku `damaged` serwisant oprócz opisu usterki **wycenia naprawę** (`repair_cost`, 0–50 000 zł; bez wyceny 422). Koszt jedzie w `InspectionCompleted` razem z `payment_id` i dniami spóźnienia. Insurance rozlicza kaucję czystą funkcją `settlement.py`:
+
+| Pozycja | Wzór |
+|---|---|
+| udział własny klienta (z kaucji) | `min(koszt naprawy, kaucja)` |
+| wypłata ZGON | `min(koszt − udział własny, limit polisy)` |
+| szkoda ponad limit (do dopłaty) | `koszt − udział własny − wypłata ZGON` |
+| opłata za przetrzymanie | `dni spóźnienia × 1,5 × stawka dzienna` |
+| potrącenie z kaucji / zwrot / dopłata | potrącenie = `min(udział + ponad limit + przetrzymanie, kaucja)`, zwrot = kaucja − potrącenie, dopłata = reszta |
+
+Przykład (Komfort, kategoria A: kaucja 200 zł, limit 5000 zł; naprawa 650 zł, 1 dzień spóźnienia): udział własny 200, ZGON 450, przetrzymanie 135 → zwrot 0, dopłata 135. Polisy naprawdę się teraz różnią: Premium ma niską kaucję (mniejsze ryzyko klienta) i wysoki limit, Podstawowa odwrotnie. Wycena polisy (`/quote`) zwraca też `max_coverage_pln`, a Insurance kopiuje go do umowy.
+
+Status kaucji po rozliczeniu: `returned` (cała), `partially_returned` (część), `retained` (nic nie wraca).
+
+### 48.3 Rezerwacja i saga wypożyczenia (Scooter, Payment)
+
+- `POST /payments` rezerwuje hulajnogę we flocie: `POST /scooters/{id}/reserve {payment_id, minutes}` (`available → reserved`). Druga płatność za tę samą hulajnogę dostaje **409 od razu**, a nie dopiero po zapłacie. Ponowienie tej samej płatności jest idempotentne.
+- Rezerwacja wygasa po `RESERVATION_MINUTES` (15). Wygaśnięcie jest sprawdzane przy odczycie, bez osobnego zadania w tle; kopia w Redis z wygasłą rezerwacją jest pomijana. `pay` po terminie zmienia płatność na `expired` (409).
+- Wypożyczenie startuje **samo** po `PaymentCompleted`: konsument floty zmienia `reserved → rented` w tej samej transakcji co statystyki płatności. Klient nie woła już `/rent` (zostało jako ręczne wydanie przez obsługę). To choreografia sagi: każda usługa reaguje na zdarzenie poprzedniej.
+
+```
+available --reserve--> reserved --PaymentCompleted--> rented --return--> inspection --> available / maintenance
+    ^------ release / wygaśnięcie ------+
+```
+
+### 48.4 Termin zwrotu (Scooter → Maintenance → Insurance)
+
+Przy starcie wypożyczenia flota zapisuje `rented_at` i `rental_due_at = start + rental_days × doba` (`RENTAL_DAY_SECONDS`, domyślnie 86 400; na pokazie np. `60`, wtedy doba trwa minutę). Zwrot liczy `late_days` (każda rozpoczęta doba po terminie) i wysyła je w `ScooterReturned` razem z `payment_id`. Maintenance przenosi je na zlecenie przeglądu (obsługa widzi „zwrot po terminie: N dni”) i dalej do `InspectionCompleted`. Dzięki temu Insurance dostaje komplet danych w jednym zdarzeniu i nie zależy od kolejności dostarczenia dwóch różnych zdarzeń. GUI klienta pokazuje „zwrot do …” i ostrzeżenie po terminie.
+
+### 48.5 Trwałość danych (Payment, Insurance, Maintenance, Policy)
+
+Wspólny moduł `storage.py` (biblioteka standardowa `sqlite3`, bez nowych zależności): `Table` zachowuje się jak słownik `{id: model Pydantic}` i każdy zapis od razu utrwala, `KeySet` przechowuje przetworzone `event_id`. `Database.transaction()` to blokada i transakcja naraz, więc wątki HTTP i konsumentów widzą spójny stan, a wyjątek wycofuje cały blok. Logika usług prawie się nie zmieniła (zamiast `dict` dostaje `Table`). W `compose.yaml` każda usługa ma wolumen (`payment_data`, `insurance_data`, `maintenance_data`, `policy_data`) i `DATABASE_PATH`. Bez tej zmiennej baza jest w pamięci (testy).
+
+Flota: istniejąca baza z poprzedniej wersji jest migrowana przy starcie (`upgrade_schema`: nowe kolumny i status `reserved` w CHECK, dane i klucz obcy statystyk zostają). `SEED_DEMO_FLEET=true` dodaje 5 hulajnóg startowych, gdy tabela jest pusta.
+
+### 48.6 Role: klient a obsługa (API Gateway)
+
+`StaffAccessFilter` (GlobalFilter w bramce) wymaga nagłówka `X-Staff-Key` równego `STAFF_API_KEY` dla:
+
+- akcji obsługi: `POST /api/jobs/**`, `POST /api/scooters`, `POST /api/scooters/*/rent`, `POST /api/policies/**`, `POST /api/**/consume`;
+- endpointów wewnętrznych: `reserve`, `release`, `inspection-result`, `service-complete`, `POST/DELETE /api/payments/*/insurance…`;
+- `GET /api/insurances` (lista z danymi osobowymi wszystkich klientów).
+
+Bez klucza bramka zwraca **403** i nie przekazuje żądania. Wcześniej klient mógł sam zawołać `POST /jobs/{id}/complete {"result":"ok"}` i odzyskać kaucję za rozbitą hulajnogę. Usługi wołają się nawzajem przez Eurekę bezpośrednio, więc filtr ich nie blokuje. Klucz porównywany jest w stałym czasie (`MessageDigest.isEqual`). GUI: widok Klient nie wysyła klucza, widok Obsługa ma pole z kluczem (sessionStorage), a log zapytań oznacza zapytania z kluczem jako „+klucz”.
+
+### 48.7 Nowe i zmienione endpointy i zdarzenia
+
+| Endpoint / zdarzenie | Usługa | Kody / uwagi |
+|---|---|---|
+| `POST /scooters/{id}/reserve` `{payment_id, minutes}` | Scooter (woła Payment) | 200, 404, 409 (zajęta / zarezerwowana przez innego), 422 |
+| `POST /scooters/{id}/release` `{payment_id}` | Scooter (woła Payment) | 200, 404, 409 |
+| `POST /payments` | Payment | jak wcześniej + rezerwacja; 409 z opisem floty |
+| `POST /payments/{id}/insurance`, `DELETE /payments/{id}/insurance/{insurance_id}` | Payment (woła Insurance) | 200, 404, 409, 422 |
+| `POST /payments/{id}/pay` | Payment | 409: brak ubezpieczenia, rezerwacja wygasła, już opłacona |
+| `POST /payments/{id}/cancel` | Payment | 200, 404, 409 (najpierw anuluj ubezpieczenie) |
+| `GET /payments?scooter_id=` | Payment | filtr |
+| `POST /jobs/{id}/complete` `{result, damage_description, repair_cost}` | Maintenance | 422 bez wyceny przy `damaged` albo z wyceną przy `ok` |
+| `ScooterReturned` + `payment_id`, `rented_at`, `due_at`, `returned_at`, `late_days` | Scooter → Maintenance | Tolerant Reader: pola opcjonalne |
+| `InspectionCompleted` + `payment_id`, `repair_cost`, `late_days` | Maintenance → Insurance | brak `repair_cost` przy `damaged` (stary producent) = cała kaucja |
+| `PaymentCompleted` + `insurance_id`, `premium`, `deposit`, `total_amount` | Payment → Scooter, Insurance | flota startuje wypożyczenie |
+| **`DepositSettled`** `{insurance_id, payment_id, deposit, deposit_deducted, deposit_refund, amount_due, settlement}` | Insurance → Payment (`payment.deposit-events`) | publikacja przed zapisem; błąd brokera = rollback i ponowienie |
+
+```mermaid
+sequenceDiagram
+    actor K as Klient
+    participant P as Payment
+    participant S as Scooter
+    participant I as Insurance
+    participant PO as Policy
+    participant M as Maintenance
+    actor O as Obsługa
+    K->>P: POST /payments {scooter_id, rental_days}
+    P->>S: POST /scooters/{id}/reserve
+    K->>I: POST /insurances {payment_id, policy_id, insured}
+    I->>P: GET /payments/{id}/details
+    I->>PO: GET /policies/{id}/quote (składka, kaucja, limit)
+    I->>P: POST /payments/{id}/insurance (składka + kaucja)
+    K->>P: POST /payments/{id}/pay (całość)
+    P-)S: PaymentCompleted → reserved → rented, termin zwrotu
+    P-)I: PaymentCompleted → kaucja held
+    K->>S: POST /scooters/{id}/return
+    S-)M: ScooterReturned (payment_id, late_days) → przegląd
+    O->>M: complete {damaged, opis, repair_cost} (X-Staff-Key)
+    M->>S: POST /scooters/{id}/inspection-result
+    M-)I: InspectionCompleted (repair_cost, late_days)
+    Note over I: settlement.py: udział własny, ZGON do limitu, przetrzymanie
+    I-)P: DepositSettled → płatność closed, zwrot kaucji
+```

@@ -3,7 +3,12 @@
 - Odbiera ScooterReturned (routing key `scooter.returned`, kolejka `maintenance.scooter-events`)
   od SCOOTER-SERVICE i tworzy z niego zlecenie przeglądu.
 - Publikuje InspectionCompleted (routing key `maintenance.inspection.completed`), które
-  odbiera INSURANCE-SERVICE i na jego podstawie zwraca albo zatrzymuje kaucję.
+  odbiera INSURANCE-SERVICE i na jego podstawie rozlicza kaucję.
+
+LAB7 (sens biznesowy): dane wypożyczenia (payment_id, dni spóźnienia) przechodzą
+ze ScooterReturned przez zlecenie przeglądu do InspectionCompleted, razem z kosztem naprawy.
+Ubezpieczenie dostaje więc komplet danych w jednym zdarzeniu i nie zależy od kolejności
+dostarczenia dwóch różnych zdarzeń.
 """
 import uuid
 from dataclasses import dataclass
@@ -27,6 +32,8 @@ class ScooterReturned:
     event_id: str
     scooter_id: int
     serial_number: str | None
+    payment_id: int | None = None
+    late_days: int = 0
 
 
 def parse_scooter_returned(event: dict[str, Any]) -> ScooterReturned | None:
@@ -42,19 +49,28 @@ def parse_scooter_returned(event: dict[str, Any]) -> ScooterReturned | None:
     if isinstance(scooter_id, bool) or not isinstance(scooter_id, int) or scooter_id <= 0:
         raise InvalidEventError("Field 'scooter_id' must be a positive integer")
     serial = event.get("serial_number")
-    return ScooterReturned(event_id, scooter_id, serial if isinstance(serial, str) else None)
+    payment_id = event.get("payment_id")
+    if payment_id is not None and (isinstance(payment_id, bool) or not isinstance(payment_id, int) or payment_id <= 0):
+        raise InvalidEventError("Field 'payment_id' must be a positive integer")
+    late_days = event.get("late_days") or 0
+    if isinstance(late_days, bool) or not isinstance(late_days, int) or late_days < 0:
+        raise InvalidEventError("Field 'late_days' must be a non-negative integer")
+    return ScooterReturned(event_id, scooter_id, serial if isinstance(serial, str) else None, payment_id, late_days)
 
 
-def build_inspection_completed(job_id: int, scooter_id: int, result: str, scooter_status: str | None,
-                               damage_description: str | None = None) -> dict:
+def build_inspection_completed(job, scooter_status: str | None) -> dict:
     return {
         "event_id": f"evt-{uuid.uuid4().hex[:12]}",
         "event_type": INSPECTION_EVENT_TYPE,
-        "job_id": job_id,
-        "scooter_id": scooter_id,
-        "result": result,
+        "job_id": job.id,
+        "scooter_id": job.scooter_id,
+        "result": job.result,
         # Opis usterki z przeglądu (tylko przy damaged); konsument może go pominąć (Tolerant Reader).
-        "damage_description": damage_description,
+        "damage_description": job.damage_description,
+        # LAB7: koszt naprawy, wypożyczenie i dni spóźnienia - podstawa rozliczenia kaucji.
+        "repair_cost": job.repair_cost,
+        "payment_id": job.payment_id,
+        "late_days": job.late_days,
         "scooter_status": scooter_status,
         "occurred_at": datetime.now(timezone.utc).isoformat(),
     }

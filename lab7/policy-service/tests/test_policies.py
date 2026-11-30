@@ -34,6 +34,7 @@ def test_quote_computes_premium_and_deposit_for_category(client):
     assert response.json() == {
         "policy_id": 2, "policy_name": "Komfort", "provider": "ZGON – Zintegrowana Gwarancja Ochrony Niefortunnej",
         "category": "A", "amount": 270.0, "rate_percent": 8.0, "premium": 21.6, "deposit": 200.0,
+        "max_coverage_pln": 5000.0,
     }
 
 
@@ -99,3 +100,15 @@ def test_lifespan_registers_and_unregisters_in_eureka():
         assert (fake.starts, fake.stops) == (1, 0)
     assert (fake.starts, fake.stops) == (1, 1)
     assert fake.calls == []  # usługa nie wywołuje innych usług
+
+
+def test_catalogue_changes_survive_restart(tmp_path):
+    path = str(tmp_path / "policies.db")
+    with TestClient(create_app(eureka_client=FakeEurekaClient(), database_path=path)) as client:
+        assert client.post("/policies", json=policy_body()).status_code == 201
+        client.post("/policies/1/deactivate")
+
+    with TestClient(create_app(eureka_client=FakeEurekaClient(), database_path=path)) as client:
+        policies = {p["id"]: p for p in client.get("/policies").json()}
+        assert set(policies) == {1, 2, 3, 10}  # katalog startowy nie jest dopisywany drugi raz
+        assert policies[1]["active"] is False

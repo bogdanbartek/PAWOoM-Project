@@ -3,6 +3,8 @@
 Fixture `client` (tests/conftest.py) daje teraz świeżą bazę SQLite w tmp_path
 i pusty zamiennik Redis, więc każdy test nadal zaczyna od pustego stanu.
 """
+from conftest import NO_RENTAL
+
 
 SCOOTER = {
     "id": 1, "serial_number": "XMI-4PRO-0001", "name": "Hulajnoga 1",
@@ -25,21 +27,21 @@ def test_list_and_detail(client):
 
     response = client.get("/scooters")
     assert response.status_code == 200
-    assert response.json() == [{**SCOOTER, "status": "available", "rentals_since_service": 0}]
+    assert response.json() == [{**SCOOTER, "status": "available", "rentals_since_service": 0, **NO_RENTAL}]
 
     response = client.get("/scooters/1")
     assert response.status_code == 200
-    assert response.json() == {**SCOOTER, "status": "available", "rentals_since_service": 0}
+    assert response.json() == {**SCOOTER, "status": "available", "rentals_since_service": 0, **NO_RENTAL}
 
 
 def test_create_then_read(client):
     response = client.post("/scooters", json=SCOOTER)
     assert response.status_code == 201
-    assert response.json() == {**SCOOTER, "status": "available", "rentals_since_service": 0}
+    assert response.json() == {**SCOOTER, "status": "available", "rentals_since_service": 0, **NO_RENTAL}
 
     response = client.get("/scooters/1")
     assert response.status_code == 200
-    assert response.json() == {**SCOOTER, "status": "available", "rentals_since_service": 0}
+    assert response.json() == {**SCOOTER, "status": "available", "rentals_since_service": 0, **NO_RENTAL}
 
 
 def test_not_found(client):

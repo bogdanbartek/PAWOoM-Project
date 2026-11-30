@@ -1,6 +1,6 @@
 """LAB5: Scooter Rental Service jako idempotentny konsument PaymentCompleted (InMemoryEventBroker)."""
 from app.events import QUEUE_NAME, ROUTING_KEY
-from tests.conftest import CACHE_PREFIX, MemoryRedis
+from tests.conftest import CACHE_PREFIX, NO_RENTAL, MemoryRedis
 
 SCOOTER = {
     "id": 1, "serial_number": "XMI-4PRO-0001", "name": "Hulajnoga 1",
@@ -156,7 +156,7 @@ def test_payment_summary_404_for_missing_scooter_and_scooter_record_untouched(cl
     client.post(CONSUME)
 
     # Zdarzenie płatności nie zmienia rekordu hulajnogi (tylko statystyki płatności).
-    assert client.get("/scooters/1").json() == {**SCOOTER, "status": "rented", "rentals_since_service": 0}
+    assert client.get("/scooters/1").json() == {**SCOOTER, "status": "rented", "rentals_since_service": 0, **NO_RENTAL}
 
 
 def test_two_events_accumulate_amounts(client, broker):

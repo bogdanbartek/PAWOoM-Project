@@ -15,11 +15,14 @@ LAB7:
 - Zakończenie serwisu/naprawy: POST /scooters/{id}/service-complete (available, licznik = 0).
 Każdy krok jest zapisywany na zleceniu, więc ponowienie po błędzie (503) nie powtarza
 kroków już wykonanych.
+
+LAB7 (sens biznesowy): przy wyniku `damaged` serwisant wycenia naprawę (`repair_cost`);
+zlecenie przenosi też payment_id i dni spóźnienia ze ScooterReturned do InspectionCompleted.
+Zlecenia leżą w SQLite (storage.py), więc restart usługi ich nie gubi.
 """
 import json
 import logging
 import os
-import threading
 from contextlib import asynccontextmanager
 from urllib.error import HTTPError, URLError
 
@@ -35,6 +38,7 @@ from app.events import (
     parse_scooter_returned,
 )
 from app.messaging import BrokerUnavailableError, RabbitEventBroker
+from app.storage import Database, KeySet, Table
 from app.models import (
     JobType,
     MaintenanceComplete,
@@ -55,20 +59,25 @@ logger = logging.getLogger(__name__)
 
 
 class JobStore:
-    """Magazyn w pamięci procesu. Zapisują go żądania HTTP i wątek konsumenta, stąd blokada."""
+    """Zlecenia w SQLite. Zapisują je żądania HTTP i wątek konsumenta, więc `lock` to blokada
+    i transakcja naraz."""
 
-    def __init__(self) -> None:
-        self.lock = threading.Lock()
-        self.jobs: dict[int, MaintenanceJob] = {}
-        self.processed_events: set[str] = set()
-        # Zlecenia z przeglądu, które czekają na publikację InspectionCompleted po błędzie brokera.
-        self.published_inspections: set[int] = set()
+    def __init__(self, db: Database) -> None:
+        self.db = db
+        self.jobs: Table[MaintenanceJob] = Table(db, "jobs", MaintenanceJob)
+        self.processed_events = KeySet(db, "processed_events")
+        # Przeglądy, dla których InspectionCompleted już opublikowano (ponowienie po 503 go nie dubluje).
+        self.published_inspections = KeySet(db, "published_inspections")
+
+    @property
+    def lock(self):
+        return self.db.transaction()
 
     def next_id(self) -> int:
         return max(self.jobs, default=0) + 1
 
 
-def create_app(eureka_client=None, event_broker=None) -> FastAPI:
+def create_app(eureka_client=None, event_broker=None, database_path: str | None = None) -> FastAPI:
     """Fabryka aplikacji. Testy podają zamiennik klienta Eureka i brokera."""
     registry = eureka_client if eureka_client is not None else create_eureka_client(
         EUREKA_APP_NAME, DEFAULT_PORT
@@ -77,7 +86,8 @@ def create_app(eureka_client=None, event_broker=None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        app.state.store = JobStore()
+        db = Database(database_path)
+        app.state.store = JobStore(db)
         app.state.eureka_client = registry
         app.state.event_broker = broker
         if os.getenv("EVENT_CONSUMER", "background") == "background":
@@ -97,11 +107,12 @@ def create_app(eureka_client=None, event_broker=None) -> FastAPI:
                 await registry.stop()
             finally:
                 broker.close()
+                db.close()
 
     app = FastAPI(
         title=SERVICE_NAME,
         description="Student microservice for scooter maintenance management",
-        version="0.7.0",
+        version="0.7.1",
         lifespan=lifespan,
     )
 
@@ -170,8 +181,8 @@ def create_app(eureka_client=None, event_broker=None) -> FastAPI:
     ) -> MaintenanceJob:
         """Reguła: można zakończyć tylko zlecenie w stanie `in_progress`.
 
-        Przegląd wymaga wyniku `ok` albo `damaged`; przy `damaged` także opisu usterki.
-        Serwis i naprawa nie mają ani wyniku, ani opisu usterki.
+        Przegląd wymaga wyniku `ok` albo `damaged`; przy `damaged` także opisu usterki
+        i kosztu naprawy. Serwis i naprawa nie mają ani wyniku, ani opisu, ani kosztu.
         """
         store: JobStore = request.app.state.store
         job = _get_or_404(request, job_id)
@@ -182,6 +193,7 @@ def create_app(eureka_client=None, event_broker=None) -> FastAPI:
             )
         result = data.result if data is not None else None
         damage = (data.damage_description or "").strip() if data is not None else ""
+        repair_cost = data.repair_cost if data is not None else None
         if job.type == "inspection":
             if result is None:
                 raise HTTPException(status_code=422, detail="Inspection result is required ('ok' or 'damaged')")
@@ -189,13 +201,17 @@ def create_app(eureka_client=None, event_broker=None) -> FastAPI:
                 raise HTTPException(
                     status_code=422, detail="Damage description is required for a damaged scooter (min. 3 characters)"
                 )
-            if result == "ok" and damage:
-                raise HTTPException(status_code=422, detail="Damage description is only allowed for a damaged scooter")
+            if result == "damaged" and repair_cost is None:
+                raise HTTPException(status_code=422, detail="Repair cost is required for a damaged scooter")
+            if result == "ok" and (damage or repair_cost is not None):
+                raise HTTPException(
+                    status_code=422, detail="Damage description and repair cost are only allowed for a damaged scooter"
+                )
             if job.result is not None and job.result != result:
                 raise HTTPException(status_code=409, detail=f"Inspection result already recorded as '{job.result}'")
-            job = await _complete_inspection(request, job, result, damage or None)
+            job = await _complete_inspection(request, job, result, damage or None, repair_cost)
         else:
-            if result is not None or damage:
+            if result is not None or damage or repair_cost is not None:
                 raise HTTPException(status_code=422, detail="Only inspections have a result")
             job = await _complete_service(request, job)
         return job
@@ -230,7 +246,7 @@ def create_app(eureka_client=None, event_broker=None) -> FastAPI:
 
 
 async def _complete_inspection(
-    request: Request, job: MaintenanceJob, result: str, damage: str | None
+    request: Request, job: MaintenanceJob, result: str, damage: str | None, repair_cost: float | None
 ) -> MaintenanceJob:
     store: JobStore = request.app.state.store
     # Krok 1: wynik przeglądu do floty (pomijany przy ponowieniu, jeśli już wykonany).
@@ -240,13 +256,12 @@ async def _complete_inspection(
         )
         job = _save(store, job.model_copy(update={
             "result": result, "damage_description": damage, "scooter_status_after": scooter.get("status"),
+            "repair_cost": round(repair_cost, 2) if repair_cost is not None else None,
         }))
 
     # Krok 2: zdarzenie dla ubezpieczeń (błąd brokera -> 503, zlecenie zostaje in_progress).
     if job.id not in store.published_inspections:
-        event = build_inspection_completed(
-            job.id, job.scooter_id, result, job.scooter_status_after, job.damage_description
-        )
+        event = build_inspection_completed(job, job.scooter_status_after)
         try:
             await run_in_threadpool(request.app.state.event_broker.publish, INSPECTION_ROUTING_KEY, event)
         except BrokerUnavailableError as exc:
@@ -259,7 +274,9 @@ async def _complete_inspection(
         store.jobs[job.id] = completed
         if job.scooter_status_after == "maintenance":
             if result == "damaged":
-                description = f"Naprawa po przeglądzie #{job.id}: {job.damage_description}"
+                description = (
+                    f"Naprawa po przeglądzie #{job.id} (wycena {job.repair_cost:.2f} zł): {job.damage_description}"
+                )
             else:
                 description = f"Serwis okresowy (limit wypożyczeń od ostatniego serwisu) #{job.id}"
             follow_up = MaintenanceJob(
@@ -294,9 +311,11 @@ def _handle_scooter_returned(store: JobStore, event: dict) -> str:
             return "duplicates"
         store.processed_events.add(parsed.event_id)
         serial = f" (SN {parsed.serial_number})" if parsed.serial_number else ""
+        late = f", zwrot po terminie: {parsed.late_days} dni" if parsed.late_days else ""
         job = MaintenanceJob(
             id=store.next_id(), scooter_id=parsed.scooter_id, type="inspection",
-            description=f"Przegląd po zwrocie hulajnogi{serial}", source_event_id=parsed.event_id,
+            description=f"Przegląd po zwrocie hulajnogi{serial}{late}", source_event_id=parsed.event_id,
+            payment_id=parsed.payment_id, late_days=parsed.late_days,
         )
         store.jobs[job.id] = job
     return "created"

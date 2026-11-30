@@ -110,3 +110,10 @@ def client(make_client, redis_fake):
 
 def cache_key(scooter_id):
     return f"{CACHE_PREFIX}:scooter:{scooter_id}"
+
+
+# LAB7: pola rezerwacji i bieżącego wypożyczenia hulajnogi, która nie jest ani zarezerwowana, ani wypożyczona.
+NO_RENTAL = {
+    "reserved_payment_id": None, "reserved_until": None,
+    "rental_payment_id": None, "rented_at": None, "rental_due_at": None,
+}

@@ -1,7 +1,7 @@
 """Testy LAB2: trwałość w SQLite, cache-aside w Redis (zamiennik MemoryRedis)."""
 import pytest
 
-from conftest import CACHE_TTL, MemoryRedis, cache_key
+from conftest import CACHE_TTL, NO_RENTAL, MemoryRedis, cache_key
 
 SCOOTER = {
     "id": 7, "serial_number": "SEG-G30-0007", "name": "Hulajnoga 7",
@@ -24,8 +24,8 @@ def test_data_survives_new_app_instance_with_empty_cache(make_client):
         response = second.get("/scooters/7")
         assert response.status_code == 200
         assert response.headers["X-Cache"] == "MISS"
-        assert response.json() == {**SCOOTER, "status": "rented", "rentals_since_service": 0}
-        assert second.get("/scooters").json() == [{**SCOOTER, "status": "rented", "rentals_since_service": 0}]
+        assert response.json() == {**SCOOTER, "status": "rented", "rentals_since_service": 0, **NO_RENTAL}
+        assert second.get("/scooters").json() == [{**SCOOTER, "status": "rented", "rentals_since_service": 0, **NO_RENTAL}]
 
 
 # --- 2. MISS -> HIT, repozytorium nie jest wołane przy HIT --------------------
@@ -51,7 +51,7 @@ def test_miss_then_hit_does_not_touch_repository(client, redis_fake, monkeypatch
     second = client.get("/scooters/7")
     assert second.status_code == 200
     assert second.headers["X-Cache"] == "HIT"
-    assert second.json() == first.json() == {**SCOOTER, "status": "available", "rentals_since_service": 0}
+    assert second.json() == first.json() == {**SCOOTER, "status": "available", "rentals_since_service": 0, **NO_RENTAL}
 
     assert reads == [7]  # baza czytana tylko przy MISS
 

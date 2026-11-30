@@ -25,11 +25,13 @@ class MaintenanceCreate(BaseModel):
 class MaintenanceComplete(BaseModel):
     """Treść `POST /jobs/{id}/complete`.
 
-    Przegląd wymaga `result`; przy `damaged` obsługa musi opisać usterkę (`damage_description`).
+    Przegląd wymaga `result`; przy `damaged` obsługa musi opisać usterkę (`damage_description`)
+    i wycenić naprawę (`repair_cost`) - od tej kwoty zależy rozliczenie kaucji klienta.
     """
 
     result: InspectionResult | None = None
     damage_description: str | None = Field(default=None, max_length=500)
+    repair_cost: float | None = Field(default=None, gt=0, le=50_000)
 
 
 class MaintenanceJob(BaseModel):
@@ -41,6 +43,11 @@ class MaintenanceJob(BaseModel):
     # Wynik przeglądu (tylko inspection) i opis usterki wpisany przez obsługę (tylko damaged).
     result: InspectionResult | None = None
     damage_description: str | None = None
+    # LAB7: wycena naprawy z przeglądu (tylko damaged) - podstawa rozliczenia kaucji.
+    repair_cost: float | None = None
+    # LAB7: wypożyczenie, po którym jest przegląd, i dni spóźnienia ze zdarzenia ScooterReturned.
+    payment_id: int | None = None
+    late_days: int = 0
     # Status hulajnogi po zakończeniu zlecenia, zwrócony przez flotę (np. maintenance).
     scooter_status_after: str | None = None
     # Zdarzenie ScooterReturned, z którego powstał przegląd (idempotencja).

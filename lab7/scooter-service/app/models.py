@@ -2,13 +2,15 @@
 
 LAB7: numer seryjny i kategoria S/A/B/C, status `inspection` (przegląd po zwrocie)
 i licznik wypożyczeń od ostatniego serwisu.
+LAB7 (sens biznesowy): status `reserved` (rezerwacja na czas płatności) oraz termin zwrotu
+wypożyczenia (`rental_due_at`) liczony z liczby opłaconych dni.
 """
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-ScooterStatus = Literal["available", "rented", "inspection", "maintenance"]
-SCOOTER_STATUSES: tuple[str, ...] = ("available", "rented", "inspection", "maintenance")
+ScooterStatus = Literal["available", "reserved", "rented", "inspection", "maintenance"]
+SCOOTER_STATUSES: tuple[str, ...] = ("available", "reserved", "rented", "inspection", "maintenance")
 
 ScooterCategory = Literal["S", "A", "B", "C"]
 SCOOTER_CATEGORIES: tuple[str, ...] = ("S", "A", "B", "C")
@@ -38,6 +40,26 @@ class Scooter(BaseModel):
     category: ScooterCategory
     status: ScooterStatus = "available"
     rentals_since_service: int = 0
+    # Rezerwacja na czas płatności (status reserved); po `reserved_until` wygasa sama.
+    reserved_payment_id: int | None = None
+    reserved_until: str | None = None
+    # Bieżące wypożyczenie (status rented): płatność, start i termin zwrotu (ISO 8601, UTC).
+    rental_payment_id: int | None = None
+    rented_at: str | None = None
+    rental_due_at: str | None = None
+
+
+class ReservationIn(BaseModel):
+    """Rezerwacja hulajnogi dla płatności (wywołuje PAYMENT-SERVICE przy tworzeniu płatności)."""
+
+    payment_id: int = Field(gt=0)
+    minutes: int = Field(default=15, ge=1, le=60)
+
+
+class ReleaseIn(BaseModel):
+    """Zwolnienie rezerwacji (anulowanie płatności przed zapłatą)."""
+
+    payment_id: int = Field(gt=0)
 
 
 class InspectionResultIn(BaseModel):
