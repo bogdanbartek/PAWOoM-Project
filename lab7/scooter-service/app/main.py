@@ -29,6 +29,7 @@ from app.models import (
     Scooter,
     ScooterCategory,
     ScooterCreate,
+    ScooterUpdate,
     ScooterStatus,
 )
 from app.repository import (
@@ -262,6 +263,32 @@ def create_app(
             return request.app.state.repository.create(data)
         except DuplicateScooterError as exc:
             raise HTTPException(status_code=409, detail=str(exc))
+
+    @app.put("/scooters/{scooter_id}", response_model=Scooter)
+    def update_scooter(scooter_id: int, data: ScooterUpdate, request: Request) -> Scooter:
+        try:
+            scooter = request.app.state.repository.update(scooter_id, data)
+        except ScooterNotFoundError:
+            raise HTTPException(status_code=404, detail="Scooter not found")
+        except DuplicateScooterError as exc:
+            raise HTTPException(status_code=409, detail=str(exc))
+        except ScooterStateError as exc:
+            raise HTTPException(status_code=409, detail=str(exc))
+        if not request.app.state.cache.delete(scooter_id):
+            logger.warning("Cache invalidation failed for scooter %s", scooter_id)
+        return scooter
+
+    @app.delete("/scooters/{scooter_id}", status_code=204)
+    def delete_scooter(scooter_id: int, request: Request) -> Response:
+        try:
+            request.app.state.repository.delete(scooter_id)
+        except ScooterNotFoundError:
+            raise HTTPException(status_code=404, detail="Scooter not found")
+        except ScooterStateError as exc:
+            raise HTTPException(status_code=409, detail=str(exc))
+        if not request.app.state.cache.delete(scooter_id):
+            logger.warning("Cache invalidation failed for scooter %s", scooter_id)
+        return Response(status_code=204)
 
     @app.post("/scooters/{scooter_id}/reserve", response_model=Scooter)
     def reserve_scooter(scooter_id: int, data: ReservationIn, request: Request) -> Scooter:

@@ -37,6 +37,13 @@ def create_app(eureka_client=None, database_path: str | None = None) -> FastAPI:
         if not len(app.state.policies):
             for policy in initial_policies().values():
                 app.state.policies[policy.id] = policy
+        else:
+            # Baza na wolumenie przeżywa aktualizację: polisom startowym (to samo id i nazwa)
+            # dociągamy limit odszkodowania z katalogu.
+            for seed in initial_policies().values():
+                current = app.state.policies.get(seed.id)
+                if current and current.name == seed.name and current.max_coverage_pln != seed.max_coverage_pln:
+                    app.state.policies[seed.id] = current.model_copy(update={"max_coverage_pln": seed.max_coverage_pln})
         app.state.eureka_client = registry
         await registry.start()
         try:

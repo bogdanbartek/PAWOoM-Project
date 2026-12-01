@@ -26,7 +26,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import sessionmaker
 
 from app.db_models import ScooterRow
-from app.models import Scooter, ScooterCreate
+from app.models import Scooter, ScooterCreate, ScooterUpdate
 
 
 class ScooterNotFoundError(LookupError):
@@ -128,6 +128,35 @@ class ScooterRepository:
             # Gdy dwa żądania jednocześnie przejdą sprawdzenie powyżej, unikalność
             # w bazie (klucz główny, UNIQUE serial_number) odrzuci drugie - mapujemy to na 409.
             raise DuplicateScooterError("Scooter with this ID or serial number already exists") from exc
+
+    def update(self, scooter_id: int, data: ScooterUpdate) -> Scooter:
+        """Edycja danych katalogowych. Kategoria (wpływa na cenę i kaucję) jest zablokowana,
+        gdy hulajnoga jest zarezerwowana albo wypożyczona."""
+        try:
+            with self.sessions.begin() as db:
+                row = self._get_row(db, scooter_id)
+                if data.category != row.category and row.status in ("reserved", "rented"):
+                    raise ScooterStateError("Cannot change category of a reserved or rented scooter")
+                taken = db.scalars(
+                    select(ScooterRow.id).where(
+                        ScooterRow.serial_number == data.serial_number, ScooterRow.id != scooter_id)
+                ).first()
+                if taken is not None:
+                    raise DuplicateScooterError("Scooter with this serial number already exists")
+                row.serial_number, row.name = data.serial_number, data.name
+                row.model, row.category = data.model, data.category
+                db.flush()
+                return Scooter.model_validate(row)
+        except IntegrityError as exc:
+            raise DuplicateScooterError("Scooter with this serial number already exists") from exc
+
+    def delete(self, scooter_id: int) -> None:
+        """Usunięcie możliwe tylko dla hulajnogi dostępnej (nie w trakcie rezerwacji, wypożyczenia, przeglądu ani serwisu)."""
+        with self.sessions.begin() as db:
+            row = self._get_row(db, scooter_id)
+            if row.status != "available":
+                raise ScooterStateError(f"Cannot delete scooter in status '{row.status}' (must be 'available')")
+            db.delete(row)
 
     def reserve(self, scooter_id: int, payment_id: int, minutes: int) -> Scooter:
         """available -> reserved dla jednej płatności. Ponowienie dla tej samej płatności jest idempotentne."""

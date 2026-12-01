@@ -1,107 +1,313 @@
 <!doctype html>
-<html lang="pl">
+<html lang="pl" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <title>Wypożyczalnia hulajnóg – LAB7</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%230f6b5c%27/%3E%3Cpath d=%27M8 23h6l4-11h5%27 stroke=%27white%27 stroke-width=%272.4%27 fill=%27none%27 stroke-linecap=%27round%27/%3E%3C/svg%3E">
+<script>
+  // Motyw ustawiany przed pierwszym malowaniem (bez błysku): zapisany wybór albo prefers-color-scheme, domyślnie ciemny.
+  (function () { try { var t = localStorage.getItem('lab7-theme'); if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'; document.documentElement.setAttribute('data-theme', t); } catch (e) {} })();
+</script>
 <style>
-  :root { --bg: #f3f5f4; --card: #fff; --fg: #18201d; --muted: #66716d; --line: #d6ddda;
-          --accent: #0f6b5c; --accent-soft: #e0f0eb; --warn: #9a5b00; --warn-soft: #fbefd9;
-          --err: #b3261e; --err-soft: #fadbd8; --ok: #1f7a3d; --ok-soft: #dff2e3; }
+  /* ===== Tokeny: jedno źródło prawdy ===== */
+  :root {
+    color-scheme: dark;
+    --bg: #0c1210; --bg2: #101815; --surface: #151e1b; --surface2: #1b2622; --line: #2a3733; --line2: #3a4a45;
+    --fg: #e9f0ed; --muted: #9bada7; --accent: #3ecfa8; --accent-ink: #04231b;
+    --ok: #5eea8f; --warn: #fbbf24; --err: #ff8078; --info: #7dbcff;
+    --cat-S: #c3a2ff; --cat-A: #3ecfa8; --cat-B: #72b8ff; --cat-C: #b4bfba;
+    --shadow: 0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.28);
+    --glass: rgba(21,30,27,.72);
+    --r-s: 6px; --r-m: 10px; --r-l: 14px;
+    --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px;
+    --ease: cubic-bezier(.2,.8,.2,1); --ease-in: cubic-bezier(.4,0,1,1);
+    --t-fast: 150ms; --t-med: 260ms; --t-slow: 420ms;
+    --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  }
+  :root[data-theme="light"] {
+    color-scheme: light;
+    --bg: #eef2f0; --bg2: #e6ebe8; --surface: #ffffff; --surface2: #f4f7f6; --line: #d5ddd9; --line2: #b9c5c0;
+    --fg: #14201c; --muted: #52615c; --accent: #0b6b58; --accent-ink: #ffffff;
+    --ok: #17703a; --warn: #8a5200; --err: #b3261e; --info: #1f5aa6;
+    --cat-S: #6b3fa0; --cat-A: #0b6b58; --cat-B: #1f5aa6; --cat-C: #55615d;
+    --shadow: 0 1px 2px rgba(20,32,28,.08), 0 8px 24px rgba(20,32,28,.08);
+    --glass: rgba(255,255,255,.78);
+  }
   * { box-sizing: border-box; }
-  body { font: 15px/1.45 system-ui, "Segoe UI", sans-serif; margin: 0; background: var(--bg); color: var(--fg); }
-  header { background: #16201d; color: #fff; padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
-  header b { font-size: 16px; margin-right: 8px; }
-  header nav { display: flex; gap: 4px; flex-wrap: wrap; }
-  header nav button { background: transparent; color: #cfe; border: 1px solid #3c4a45; border-radius: 6px; padding: 6px 14px; cursor: pointer; font: inherit; }
-  header nav button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
-  main { max-width: 1180px; margin: 0 auto; padding: 16px; }
-  h2 { font-size: 18px; margin: 4px 0 12px; }
-  h3 { font-size: 15px; margin: 18px 0 8px; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin-bottom: 14px; }
+  html { scrollbar-gutter: stable; }
+  body { font: 15px/1.5 var(--font); margin: 0; background: var(--bg); color: var(--fg);
+         background-image: radial-gradient(1200px 500px at 85% -10%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 70%); background-attachment: fixed; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .muted { color: var(--muted); } .small { font-size: 13px; }
   .ok { color: var(--ok); } .err { color: var(--err); } .warn { color: var(--warn); }
-  .mono, pre, code { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; }
-  button { font: inherit; cursor: pointer; padding: 5px 12px; border-radius: 6px; border: 1px solid #b8c2be; background: #f7f9f8; }
+  .mono, pre, code { font-family: var(--mono); font-size: 12.5px; }
+  .num, .price, td, .sum, .badge, .pill { font-variant-numeric: tabular-nums; }
+  h2 { font-size: 18px; margin: 2px 0 10px; letter-spacing: -.01em; }
+  h3 { font-size: 14px; margin: 16px 0 8px; }
+  p { margin: 6px 0; }
+
+  /* ===== Nagłówek ===== */
+  header.app { position: relative; z-index: 20; background: var(--glass); backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4);
+               border-bottom: 1px solid var(--line); padding: var(--s3) var(--s4); display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; }
+  .brand { display: flex; align-items: center; gap: var(--s2); font-weight: 700; letter-spacing: -.01em; font-size: 16px; }
+  .brand svg { width: 26px; height: 26px; color: var(--accent); }
+  header nav { display: flex; gap: 2px; background: var(--surface2); border: 1px solid var(--line); padding: 3px; border-radius: 999px; }
+  header nav button { background: transparent; color: var(--muted); border: 0; border-radius: 999px; padding: 6px 14px; font-weight: 600; transition: background var(--t-fast), color var(--t-fast); }
+  header nav button:hover { color: var(--fg); }
+  header nav button.on { background: var(--accent); color: var(--accent-ink); }
+  .head-tools { margin-left: auto; display: flex; gap: var(--s3); align-items: center; }
+  header label.small { color: var(--muted); display: flex; gap: 6px; align-items: center; }
+  #theme-toggle { width: 36px; height: 36px; padding: 0; border-radius: 50%; display: inline-grid; place-items: center; font-size: 16px; }
+  #infra { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 100%; }
+  .badge { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px; background: var(--surface2); border: 1px solid var(--line); color: var(--muted); font-size: 12px; white-space: nowrap; transition: border-color var(--t-med), color var(--t-med); }
+  .badge::before { content: '○'; font-size: 10px; }
+  .badge.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 40%, var(--line)); } .badge.ok::before { content: '✔'; }
+  .badge.err { color: var(--err); border-color: color-mix(in srgb, var(--err) 50%, var(--line)); } .badge.err::before { content: '✖'; }
+  .badge.warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, var(--line)); } .badge.warn::before { content: '!'; font-weight: 800; }
+  #flash { padding: 7px var(--s4); font-size: 13px; background: var(--bg2); border-bottom: 1px solid var(--line); color: var(--muted); transition: color var(--t-med), background var(--t-med); }
+  #flash.ok { color: var(--ok); } #flash.err { color: var(--err); }
+  .hint { padding: 6px var(--s4); }
+  main { max-width: 1200px; margin: 0 auto; padding: var(--s4); }
+
+  /* ===== Karty, przyciski, formularze ===== */
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-l); padding: var(--s4) var(--s5) var(--s4); margin-bottom: var(--s4); box-shadow: var(--shadow); }
+  button { font: inherit; cursor: pointer; padding: 5px 12px; border-radius: var(--r-s); border: 1px solid var(--line2); background: var(--surface2); color: var(--fg);
+           transition: transform var(--t-fast) var(--ease), background var(--t-fast), border-color var(--t-fast), opacity var(--t-fast); }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:active:not(:disabled) { transform: scale(.97); }
   button:disabled { opacity: .5; cursor: default; }
-  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; padding: 8px 18px; }
-  button.danger { border-color: var(--err); color: var(--err); }
-  input, select { font: inherit; padding: 5px 8px; border: 1px solid #b8c2be; border-radius: 6px; }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; padding: 9px 20px; }
+  button.danger { border-color: color-mix(in srgb, var(--err) 60%, var(--line2)); color: var(--err); }
+  input, select, textarea { font: inherit; padding: 6px 9px; border: 1px solid var(--line2); border-radius: var(--r-s); background: var(--bg2); color: var(--fg); transition: border-color var(--t-fast), box-shadow var(--t-fast); }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
   input.n { width: 110px; }
   label.f { display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: var(--muted); }
-  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
-  .grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
-  .pick { border: 2px solid var(--line); border-radius: 10px; padding: 10px 12px; background: #fff; cursor: pointer; text-align: left; }
-  .pick:hover { border-color: #93b8ae; }
-  .pick.sel { border-color: var(--accent); background: var(--accent-soft); }
-  .pick .t { font-weight: 600; display: flex; justify-content: space-between; gap: 8px; }
-  .cat { display: inline-block; min-width: 24px; text-align: center; border-radius: 5px; font-weight: 700; font-size: 12px; padding: 1px 6px; color: #fff; }
-  .cat-S { background: #6b3fa0; } .cat-A { background: #0f6b5c; } .cat-B { background: #2f6fb0; } .cat-C { background: #7a7f7d; }
-  .price { font-size: 20px; font-weight: 700; }
-  .step { display: flex; gap: 10px; align-items: baseline; }
-  .step .no { background: var(--accent); color: #fff; border-radius: 50%; width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; flex: none; }
-  .sum { display: grid; grid-template-columns: 1fr auto; gap: 4px 20px; max-width: 420px; }
-  .sum .tot { font-weight: 700; border-top: 1px solid var(--line); padding-top: 4px; }
-  .pill { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
-  .p-ok { background: var(--ok-soft); color: var(--ok); } .p-warn { background: var(--warn-soft); color: var(--warn); }
-  .p-err { background: var(--err-soft); color: var(--err); } .p-info { background: #e5eefb; color: #2f5f9e; } .p-mute { background: #eceeed; color: #555; }
+  .row { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: flex-end; }
+  .keybar { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; }
+  details > summary { cursor: pointer; padding: 2px 0; }
+
+  /* ===== Kategorie i statusy (kolor + ikona + tekst) ===== */
+  .cat { display: inline-block; min-width: 24px; text-align: center; border-radius: 6px; font-weight: 800; font-size: 12px; padding: 1px 7px; color: var(--accent-ink); background: var(--cat-C); }
+  .cat-S { background: var(--cat-S); } .cat-A { background: var(--cat-A); } .cat-B { background: var(--cat-B); } .cat-C { background: var(--cat-C); }
+  :root[data-theme="light"] .cat { color: #fff; }
+  .pill { display: inline-flex; align-items: center; gap: 5px; padding: 2px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 600; white-space: nowrap; background: color-mix(in srgb, var(--c, var(--muted)) 16%, transparent); color: var(--c, var(--muted)); }
+  .pill::before { content: '○'; font-size: 11px; }
+  .p-ok { --c: var(--ok); } .p-ok::before { content: '✔'; }
+  .p-warn { --c: var(--warn); } .p-warn::before { content: '!'; font-weight: 800; }
+  .p-err { --c: var(--err); } .p-err::before { content: '✖'; }
+  .p-info { --c: var(--info); } .p-info::before { content: '●'; }
+  .p-mute { --c: var(--muted); }
+
+  /* ===== Stepper (Klient) ===== */
+  .step { display: flex; gap: var(--s3); align-items: center; margin-bottom: 8px; }
+  .step h2 { margin: 0; }
+  .step .no { background: var(--surface2); color: var(--muted); border: 1px solid var(--line2); border-radius: 50%; width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; flex: none; transition: background var(--t-med), color var(--t-med); }
+  .step .no.done { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); animation: pop var(--t-med) var(--ease); }
+  .step-card:not([hidden]) { animation: reveal var(--t-slow) var(--ease) both; }
+  .chosen-chip { margin-left: auto; display: inline-flex; gap: 6px; align-items: center; font-size: 13px; }
+  .chosen-chip:empty { display: none; }
+  .grid { display: grid; gap: var(--s3); grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+  .pick { --c: var(--cat-C); text-align: left; padding: 12px 14px; border-radius: var(--r-m); border: 1px solid var(--line); background: var(--surface2); position: relative;
+          transition: transform var(--t-med) var(--ease), border-color var(--t-med), box-shadow var(--t-med), background var(--t-med); }
+  .pick.c-S { --c: var(--cat-S); } .pick.c-A { --c: var(--cat-A); } .pick.c-B { --c: var(--cat-B); } .pick.c-C { --c: var(--cat-C); }
+  .pick:hover { transform: translateY(-3px); border-color: var(--c); box-shadow: 0 10px 24px rgba(0,0,0,.25); }
+  .pick.sel { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface2)); }
+  .pick .t { font-weight: 700; display: flex; justify-content: space-between; gap: 8px; align-items: center; margin-bottom: 2px; }
+  .pick .bar-c { position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background: var(--c); }
+  .price { font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
+  .sum { display: grid; grid-template-columns: 1fr auto; gap: 4px 20px; max-width: 460px; }
+  .sum span:nth-child(even) { text-align: right; }
+  .sum .tot { font-weight: 800; border-top: 1px solid var(--line); padding-top: 6px; margin-top: 2px; }
+
+  /* oś sagi */
+  .progress { list-style: none; padding: 0; margin: 14px 0 0; position: relative; }
+  .progress li { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0 6px 0; position: relative; animation: slidein var(--t-med) var(--ease) both; }
+  .progress li::before { content: ''; position: absolute; left: 11px; top: 30px; bottom: -6px; width: 2px; background: var(--line); }
+  .progress li:last-child::before { display: none; }
+  .progress .ic { flex: none; width: 24px; height: 24px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 12px; font-weight: 800; background: var(--surface2); border: 2px solid var(--line2); color: var(--muted); transition: background var(--t-med), border-color var(--t-med); position: relative; z-index: 1; }
+  .progress li[data-state="busy"] .ic { border-color: var(--info); color: var(--info); }
+  .progress li[data-state="busy"] .ic::after { content: ''; position: absolute; inset: -5px; border-radius: 50%; border: 2px solid transparent; border-top-color: var(--info); animation: spin 0.9s linear infinite; }
+  .progress li[data-state="ok"] .ic { background: var(--ok); border-color: var(--ok); color: var(--accent-ink); animation: pop var(--t-med) var(--ease); }
+  .progress li[data-state="err"] .ic { background: var(--err); border-color: var(--err); color: var(--accent-ink); animation: shake .35s; }
+  .progress li[data-state="undo"] { opacity: .6; } .progress li[data-state="undo"] .lbl { text-decoration: line-through; }
+  .progress li[data-state="undo"] .ic { background: var(--surface2); animation: unpop var(--t-med) var(--ease); }
+  .progress li[data-state="wait"] { opacity: .55; }
+  .progress li.rb .ic { border-color: var(--warn); color: var(--warn); }
+  .progress li.plain .ic { display: none; }
+  .progress li.plain::before { display: none; }
+  .progress .lbl { padding-top: 2px; }
+  .lock { width: 30px; height: 30px; color: var(--ok); }
+  .lock .shackle { transform-box: fill-box; transform-origin: 85% 100%; animation: unlock .6s var(--ease) .1s both; }
+
+  /* karta wypożyczenia */
+  .rental { border-left: 4px solid var(--accent); animation: reveal var(--t-slow) var(--ease) both; }
+  .rental.flash { animation: flash 1.2s var(--ease); }
+  .due { margin: 8px 0 2px; max-width: 520px; }
+  .due .track { height: 8px; border-radius: 4px; background: var(--surface2); overflow: hidden; border: 1px solid var(--line); }
+  .due .track i { display: block; height: 100%; width: 100%; background: var(--accent); transform-origin: left; transform: scaleX(0); transition: transform 1s linear; }
+  .due.late .track i { background: var(--err); animation: pulse 1.4s ease-in-out infinite; }
+  .due .txt { font-size: 13px; margin-top: 4px; }
+  .settle { margin-top: 10px; max-width: 560px; }
+  .settle .sum { max-width: 460px; } .settle .neg { color: var(--err); } .settle .pos { color: var(--ok); }
+  .wf { display: grid; grid-template-columns: 150px 1fr 90px; gap: 5px 10px; align-items: center; margin: 8px 0; font-size: 12.5px; }
+  .wf .lab { color: var(--muted); } .wf .val { text-align: right; font-variant-numeric: tabular-nums; }
+  .wf .lane { height: 12px; position: relative; background: color-mix(in srgb, var(--line) 50%, transparent); border-radius: 3px; }
+  .wf .seg { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: var(--info); transform-origin: left; animation: grow .6s var(--ease) both; animation-delay: calc(var(--i, 0) * 90ms); }
+  .wf .seg.k { background: var(--accent); } .wf .seg.d { background: var(--err); } .wf .seg.z { background: var(--ok); } .wf .seg.r { background: var(--info); }
+  .wf .seg.e { background: repeating-linear-gradient(45deg, var(--ok), var(--ok) 4px, transparent 4px, transparent 7px); }
+
+  /* ===== Tabele ===== */
+  .tbl { overflow-x: auto; border-radius: var(--r-m); }
   table { border-collapse: collapse; width: 100%; }
-  th, td { border-bottom: 1px solid #e3e8e6; padding: 6px 8px; text-align: left; vertical-align: top; }
-  th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  th, td { border-bottom: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 700; position: sticky; top: 0; background: var(--surface); }
   td button { margin: 0 4px 2px 0; padding: 2px 10px; }
-  .tbl { overflow-x: auto; }
-  #flash { padding: 7px 16px; font-size: 13px; background: #e6ebe9; border-bottom: 1px solid var(--line); }
-  #flash.ok { background: var(--ok-soft); } #flash.err { background: var(--err-soft); }
-  .badge { padding: 2px 8px; border-radius: 10px; background: #666; color: #fff; font-size: 12px; white-space: nowrap; }
-  .badge.ok { background: var(--ok); } .badge.err { background: var(--err); } .badge.warn { background: #b07900; }
-  #infra { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; }
-  header label { color: #cfe; }
-  .hint { padding: 4px 16px; }
-  #logpanel > summary { cursor: pointer; padding: 2px 0; }
-  #logpanel h3 { gap: 10px; }
-  textarea.dmg { font: inherit; font-size: 13px; width: 100%; min-width: 220px; padding: 4px 6px; border: 1px solid #b8c2be; border-radius: 6px; margin-bottom: 4px; }
-  input.dmg { width: 120px; margin-bottom: 4px; }
-  .settle { margin-top: 8px; max-width: 460px; }
-  .settle .sum { max-width: 460px; }
-  .settle .neg { color: var(--err); } .settle .pos { color: var(--ok); }
-  .keybar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-  pre { background: #fff; border: 1px solid var(--line); padding: 8px; max-height: 280px; overflow: auto; margin: 0; white-space: pre-wrap; }
-  .subnav { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 10px; }
-  .subnav button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
-  .progress { list-style: none; padding: 0; margin: 10px 0 0; }
-  .progress li { padding: 2px 0; }
-  .rental { border-left: 4px solid var(--accent); }
-  #logtbl tr { cursor: pointer; } #logtbl tr:hover { background: #f0f6f4; }
+  tr.enter, tr.flash { animation: rowflash 1.4s var(--ease); }
+  tr.enter { animation: rowin var(--t-slow) var(--ease), rowflash 1.4s var(--ease); }
+  tr.sk td { padding: 10px; }
+  .sk-bar, .sk-card { position: relative; overflow: hidden; background: var(--surface2); border-radius: 6px; height: 14px; }
+  .sk-card { height: 120px; border-radius: var(--r-m); }
+  .sk-bar::after, .sk-card::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--fg) 9%, transparent), transparent); animation: shimmer 1.3s infinite; }
+  pre { background: var(--bg2); border: 1px solid var(--line); border-radius: var(--r-s); padding: 8px; max-height: 280px; overflow: auto; margin: 0; white-space: pre-wrap; }
   .scroll { max-height: 320px; overflow: auto; }
-  #neg-table td.grp { background: #e8efed; font-weight: 700; }
-  #neg-table td.res { cursor: pointer; font-family: Consolas, monospace; font-size: 12px; }
+  #logpanel > summary { cursor: pointer; padding: 2px 0; }
+  #logtbl tr { cursor: pointer; } #logtbl tbody tr:hover { background: var(--surface2); }
+  #logtbl tr.enter { animation: rowin var(--t-med) var(--ease); }
+  .code { display: inline-block; min-width: 38px; text-align: center; padding: 1px 8px; border-radius: 999px; font-weight: 700; font-size: 12px; background: color-mix(in srgb, var(--c) 16%, transparent); color: var(--c); }
+  .code.ok { --c: var(--ok); } .code.err { --c: var(--err); }
+  .keyic { display: inline-block; margin-left: 4px; font-size: 11px; color: var(--warn); }
+
+  /* ===== Obsługa: kanban i flota ===== */
+  .kanban { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s3); align-items: start; }
+  .kcol { background: var(--bg2); border: 1px solid var(--line); border-radius: var(--r-m); padding: 10px; min-height: 120px; }
+  .kcol > h3 { margin: 0 0 8px; display: flex; justify-content: space-between; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  .klist { display: flex; flex-direction: column; gap: 8px; }
+  .kcard { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-m); padding: 10px 12px; box-shadow: var(--shadow); }
+  .kcard.enter { animation: rowin var(--t-slow) var(--ease); }
+  .kcard .top { display: flex; justify-content: space-between; gap: 8px; align-items: center; margin-bottom: 4px; }
+  .kcard .dmgbox { animation: reveal var(--t-slow) var(--ease) both; margin-top: 6px; }
+  textarea.dmg { width: 100%; min-width: 0; margin-bottom: 4px; font-size: 13px; }
+  input.dmg { width: 100%; margin-bottom: 6px; }
+  .kempty { color: var(--muted); font-size: 13px; padding: 6px 2px; }
+  .fleet-grid { display: grid; gap: var(--s3); grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+  .fcard { --c: var(--cat-C); border: 1px solid var(--line); border-top: 3px solid var(--c); border-radius: var(--r-m); background: var(--surface2); padding: 12px; display: flex; gap: 12px; justify-content: space-between; }
+  .fcard.c-S { --c: var(--cat-S); } .fcard.c-A { --c: var(--cat-A); } .fcard.c-B { --c: var(--cat-B); } .fcard.c-C { --c: var(--cat-C); }
+  .fcard.enter { animation: rowin var(--t-slow) var(--ease); } .fcard.flash { animation: flash 1.2s var(--ease); }
+  .fcard .nm { font-weight: 700; } .fcard .acts { margin-top: 8px; }
+  .ring { width: 54px; height: 54px; flex: none; position: relative; }
+  .ring svg { width: 54px; height: 54px; transform: rotate(-90deg); }
+  .ring circle { fill: none; stroke-width: 5; }
+  .ring .bg { stroke: var(--line); } .ring .fg { stroke: var(--accent); stroke-linecap: round; stroke-dasharray: 113.1; transition: stroke-dashoffset var(--t-slow) var(--ease), stroke var(--t-med); }
+  .ring.full .fg { stroke: var(--warn); }
+  .ring b { position: absolute; inset: 0; display: grid; place-items: center; font-size: 12px; }
+
+  /* ===== Panel techniczny ===== */
+  .subnav { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 10px; }
+  .subnav button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  #arch { width: 100%; height: auto; display: block; }
+  #arch .node rect { fill: var(--surface2); stroke: var(--line2); stroke-width: 1.5; transition: opacity var(--t-med), stroke var(--t-med); }
+  #arch .node text { fill: var(--fg); font-size: 12px; text-anchor: middle; font-family: var(--font); }
+  #arch .node text.sub { fill: var(--muted); font-size: 10.5px; }
+  #arch .node.down { opacity: .35; }
+  #arch .node.hit rect { stroke: var(--accent); animation: nodehit .7s var(--ease); }
+  #arch .edge { fill: none; stroke: var(--line2); stroke-width: 1.5; }
+  #arch .edge.con { stroke-dasharray: 4 4; opacity: .7; }
+  #arch .edge.dlq { stroke: var(--err); stroke-dasharray: 2 5; opacity: .6; }
+  #arch .pkt { fill: var(--accent); }
+  #arch .legend { fill: var(--muted); font-size: 11px; font-family: var(--font); }
+  #neg-bar { height: 8px; border-radius: 4px; background: var(--surface2); overflow: hidden; border: 1px solid var(--line); max-width: 420px; display: inline-block; vertical-align: middle; width: 220px; margin: 0 10px; }
+  #neg-bar i { display: block; height: 100%; width: 100%; background: var(--accent); transform-origin: left; transform: scaleX(0); transition: transform var(--t-med) var(--ease); }
+  #neg-table td.grp { background: var(--surface2); font-weight: 700; }
+  #neg-table td.res { cursor: pointer; font-family: var(--mono); font-size: 12px; }
+  #neg-table td.res.pop::first-letter { display: inline-block; }
+  #neg-table td.res.pop { animation: resin var(--t-med) var(--ease); }
   #neg-table .why { color: var(--muted); font-size: 12px; }
-  #neg-table tr.xrow > td { background: #fafbfb; }
+  #neg-table tr.xrow > td { background: var(--bg2); }
   .xchg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 4px 0; }
-  .bar { height: 6px; background: #e3e8e6; border-radius: 3px; width: 70px; display: inline-block; vertical-align: middle; margin-right: 6px; }
-  .bar i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
-  .bar.full i { background: var(--warn); }
-  @media (max-width: 640px) { .xchg { grid-template-columns: 1fr; } }
+
+  /* ===== Okno edycji ===== */
+  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.55); backdrop-filter: blur(3px); display: none; align-items: center; justify-content: center; z-index: 50; }
+  .modal-bg.open { display: flex; animation: fade var(--t-med) both; }
+  .modal { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-l); width: min(460px, 92vw); padding: 18px 20px; position: relative; box-shadow: var(--shadow); animation: reveal var(--t-med) var(--ease) both; }
+  .modal h3 { margin: 0 0 14px; padding-right: 30px; font-size: 16px; }
+  .modal .x { position: absolute; top: 10px; right: 12px; border: none; background: none; font-size: 22px; line-height: 1; padding: 2px 8px; color: var(--muted); }
+  .modal label.f { margin-bottom: 10px; }
+  .modal label.f input, .modal label.f select { width: 100%; }
+  .modal .foot { display: flex; justify-content: flex-end; margin-top: 6px; }
+  .modal .hint { font-size: 12px; color: var(--muted); margin: -4px 0 10px; padding: 0; }
+
+  /* ===== Toasty ===== */
+  #toasts { position: fixed; right: 16px; bottom: 16px; z-index: 60; display: flex; flex-direction: column; gap: 8px; max-width: min(380px, calc(100vw - 32px)); pointer-events: none; }
+  .toast { pointer-events: auto; background: var(--surface); border: 1px solid var(--line2); border-left: 4px solid var(--c, var(--info)); border-radius: var(--r-m); padding: 10px 14px; box-shadow: var(--shadow); font-size: 13.5px; animation: toastin var(--t-med) var(--ease) both; }
+  .toast.ok { --c: var(--ok); } .toast.err { --c: var(--err); }
+  .toast.out { animation: toastout var(--t-med) var(--ease-in) both; }
+
+  /* ===== Animacje (tylko transform i opacity) ===== */
+  @keyframes reveal { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  @keyframes rowin { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+  @keyframes slidein { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
+  @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes pop { 0% { transform: scale(.6); } 60% { transform: scale(1.18); } 100% { transform: scale(1); } }
+  @keyframes unpop { 0% { transform: scale(1.2); } 100% { transform: scale(1); } }
+  @keyframes shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+  @keyframes grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .45; } }
+  @keyframes unlock { 0% { transform: rotate(0); } 60% { transform: rotate(-28deg) translateY(-2px); } 100% { transform: rotate(-22deg) translateY(-2px); } }
+  @keyframes flash { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent); } 100% { box-shadow: 0 0 0 14px transparent; } }
+  @keyframes rowflash { 0% { background: color-mix(in srgb, var(--accent) 22%, transparent); } 100% { background: transparent; } }
+  @keyframes nodehit { 0% { opacity: .6; } 100% { opacity: 1; } }
+  @keyframes toastin { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+  @keyframes toastout { to { opacity: 0; transform: translateX(24px); } }
+  @keyframes resin { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
+  @keyframes viewin { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  .pick.enter, .pick.flash { animation: reveal var(--t-slow) var(--ease) backwards; animation-delay: calc(var(--i, 0) * 45ms); }
+  .pick.flash { animation: flash 1.2s var(--ease); }
+  .toast .lock { width: 22px; height: 22px; vertical-align: middle; margin-right: 8px; }
+  .tile-in { animation: reveal var(--t-slow) var(--ease) both; animation-delay: calc(var(--i, 0) * 45ms); }
+  .no-vt main > section:not([hidden]) { animation: viewin var(--t-med) var(--ease) both; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: var(--t-med); }
+  ::view-transition-group(picked) { animation-duration: var(--t-slow); animation-timing-function: var(--ease); }
+
+  @media (max-width: 900px) { .kanban { grid-template-columns: 1fr; } .wf { grid-template-columns: 110px 1fr 76px; } }
+  @media (max-width: 640px) { .xchg { grid-template-columns: 1fr; } main { padding: var(--s3); } .card { padding: var(--s3) var(--s4); } .head-tools { margin-left: 0; } }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; animation-delay: 0s !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+    .tile-in, .step-card:not([hidden]), .rental, .kcard.enter, .fcard.enter, .toast, .progress li, .modal, .modal-bg.open, tr.enter, #logtbl tr.enter, .no-vt main > section:not([hidden]) { animation: fade .12s linear both !important; }
+    .progress li[data-state="busy"] .ic::after { animation: none; }
+    .due.late .track i { animation: none; }
+  }
 </style>
 </head>
 <body>
 
-<header>
-  <b>Wypożyczalnia hulajnóg</b>
-  <nav id="nav"></nav>
-  <span id="infra"></span>
-  <label class="small"><input type="checkbox" id="auto" checked> odświeżaj co 5 s</label>
+<header class="app">
+  <div class="brand">
+    <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="24" r="3.5"/><circle cx="25" cy="24" r="3.5"/><path d="M8 24h6l4-12h5M21 8h4M18 12l2 12"/></svg>
+    <span>Wypożyczalnia hulajnóg</span>
+  </div>
+  <nav id="nav" aria-label="Widoki"></nav>
+  <div class="head-tools">
+    <label class="small"><input type="checkbox" id="auto" checked> odświeżaj co 5 s</label>
+    <button id="theme-toggle" type="button" aria-label="Przełącz motyw jasny/ciemny" title="Przełącz motyw"></button>
+  </div>
+  <span id="infra" aria-label="Stan systemu"></span>
 </header>
-<div id="flash">Gotowe.</div>
+<div id="flash" role="status" aria-live="polite">Gotowe.</div>
 <div class="hint muted small">Plakietki: bramka, usługi zarejestrowane w Eurece (odświeżanie do ok. 30 s) i kolejki RabbitMQ (wiadomości · konsumenci w tle). Log zapytań jest na dole strony.</div>
 
 <main>
 
 <!-- ================================================================ KLIENT -->
 <section id="view-client">
-  <div class="card">
+  <div class="card step-card" id="c-step1">
     <div class="step"><span class="no">1</span><h2>Wybierz hulajnogę</h2></div>
-    <div class="row" style="margin-bottom:10px">
+    <div class="row" style="margin-bottom:12px">
       <label class="f">Kategoria
         <select id="c-filter"><option value="">wszystkie</option><option>S</option><option>A</option><option>B</option><option>C</option></select>
       </label>
@@ -110,15 +316,15 @@
     <div class="grid" id="c-scooters"></div>
   </div>
 
-  <div class="card" id="c-step2" hidden>
-    <div class="step"><span class="no">2</span><h2>Na ile dni?</h2></div>
+  <div class="card step-card" id="c-step2" hidden>
+    <div class="step"><span class="no">2</span><h2>Na ile dni?</h2><span class="chosen-chip" id="c-chosen"></span></div>
     <div class="row">
       <label class="f">Liczba dni (1–30)<input class="n" id="c-days" type="number" min="1" max="30" value="3"></label>
-      <div><div class="muted small">Cena wypożyczenia</div><div class="price" id="c-rental-price">–</div></div>
+      <div><div class="muted small">Cena wypożyczenia</div><div class="price num" id="c-rental-price">–</div></div>
     </div>
   </div>
 
-  <div class="card" id="c-step3" hidden>
+  <div class="card step-card" id="c-step3" hidden>
     <div class="step"><span class="no">3</span><h2>Wybierz ubezpieczenie</h2></div>
     <p class="muted small">Polisy zewnętrznego ubezpieczyciela. Kaucja wraca po przeglądzie zwróconej hulajnogi.
       Szkody pokrywasz z kaucji (udział własny), nadwyżkę ponad kaucję płaci ubezpieczyciel do limitu polisy.
@@ -126,7 +332,7 @@
     <div class="grid" id="c-policies"></div>
   </div>
 
-  <div class="card" id="c-step4" hidden>
+  <div class="card step-card" id="c-step4" hidden>
     <div class="step"><span class="no">4</span><h2>Twoje dane</h2></div>
     <form id="c-form" class="row">
       <label class="f">Imię<input id="c-first" required maxlength="50" value="Jan"></label>
@@ -138,11 +344,11 @@
     <div class="sum" id="c-summary"></div>
     <p class="muted small">Po kliknięciu hulajnoga jest rezerwowana tylko dla Ciebie na czas płatności. Płacisz całość jednym przelewem.</p>
     <p><button class="primary" id="c-pay">Zapłać i jedź</button></p>
-    <ul class="progress" id="c-progress"></ul>
+    <ul class="progress" id="c-progress" aria-live="polite" aria-label="Postęp płatności"></ul>
   </div>
 
-  <h2 style="margin-top:22px">Moje wypożyczenia</h2>
-  <div id="c-rentals"><p class="muted">Brak wypożyczeń w tej przeglądarce.</p></div>
+  <h2 style="margin-top:26px">Moje wypożyczenia</h2>
+  <div id="c-rentals"><div class="rental-list"></div><p class="muted rental-empty">Brak wypożyczeń w tej przeglądarce.</p><button class="rental-clear" hidden>Wyczyść historię w tej przeglądarce</button></div>
 </section>
 
 <!-- =============================================================== OBSŁUGA -->
@@ -155,13 +361,17 @@
   <div class="card">
     <h2>Przeglądy po zwrocie</h2>
     <p class="muted small">Zlecenia powstają same, gdy klient zwróci hulajnogę (zdarzenie ScooterReturned). Przy uszkodzeniu opisz usterkę i wyceń naprawę: z tego Insurance rozlicza kaucję (udział własny, ZGON, dopłata).</p>
-    <div class="tbl"><table><thead><tr><th>#</th><th>hulajnoga</th><th>opis</th><th>status</th><th>wynik</th><th>akcje</th></tr></thead><tbody id="s-inspections"></tbody></table></div>
+    <div class="kanban" id="s-inspections">
+      <section class="kcol" data-st="pending" aria-label="Oczekuje"><h3><span>Oczekuje</span><span class="count num">0</span></h3><div class="klist"></div></section>
+      <section class="kcol" data-st="in_progress" aria-label="W trakcie"><h3><span>W trakcie</span><span class="count num">0</span></h3><div class="klist"></div></section>
+      <section class="kcol" data-st="completed" aria-label="Zakończone"><h3><span>Zakończone</span><span class="count num">0</span></h3><div class="klist"></div></section>
+    </div>
   </div>
   <div class="card">
     <h2>Serwis i naprawy</h2>
     <p class="muted small">Serwis powstaje sam po przeglądzie, gdy hulajnoga jest uszkodzona albo osiągnęła limit wypożyczeń od ostatniego serwisu.</p>
-    <div class="tbl"><table><thead><tr><th>#</th><th>typ</th><th>hulajnoga</th><th>opis</th><th>status</th><th>akcje</th></tr></thead><tbody id="s-services"></tbody></table></div>
-    <form id="s-job-form" class="row" style="margin-top:10px">
+    <div class="tbl"><table><thead><tr><th>#</th><th>typ</th><th>hulajnoga</th><th>opis</th><th>wpłynęło</th><th>zakończono</th><th>status</th><th>akcje</th></tr></thead><tbody id="s-services"></tbody></table></div>
+    <form id="s-job-form" class="row" style="margin-top:12px">
       <label class="f">Hulajnoga (id)<input class="n" id="s-job-scooter"></label>
       <label class="f">Typ<select id="s-job-type"><option value="repair">naprawa</option><option value="service">serwis</option></select></label>
       <label class="f">Opis<input id="s-job-desc" value="Wymiana klocków hamulcowych"></label>
@@ -170,8 +380,8 @@
   </div>
   <div class="card">
     <h2>Flota</h2>
-    <div class="tbl"><table><thead><tr><th>id</th><th>nr seryjny</th><th>nazwa / model</th><th>kat.</th><th>status</th><th>do serwisu</th></tr></thead><tbody id="s-fleet"></tbody></table></div>
-    <form id="s-scooter-form" class="row" style="margin-top:10px">
+    <div class="fleet-grid" id="s-fleet"></div>
+    <form id="s-scooter-form" class="row" style="margin-top:14px">
       <label class="f">id<input class="n" id="s-id"></label>
       <label class="f">Nr seryjny<input id="s-serial" placeholder="SEG-2024-0001"></label>
       <label class="f">Nazwa<input id="s-name" value="Hulajnoga"></label>
@@ -198,6 +408,13 @@
 <!-- ======================================================= PANEL TECHNICZNY -->
 <section id="view-tech" hidden>
   <p class="muted small">Konsumenci zdarzeń działają w tle, więc kolejki zwykle są puste (plakietki u góry). Zepsute zdarzenia trafiają do pawoom.dead-letter.</p>
+
+  <div class="card" id="tech-map">
+    <h2>Mapa architektury na żywo</h2>
+    <p class="muted small">Paczka leci po krawędziach tylko wtedy, gdy w logu zapytań pojawi się udane wywołanie, które publikuje zdarzenie (POST /pay, /return, /complete przeglądu). Liczniki kolejek i konsumentów pochodzą z RabbitMQ.</p>
+    <svg id="arch" viewBox="0 0 1000 440" role="img" aria-label="Schemat: bramka, pięć usług, exchange pawoom.events, kolejki i kolejka martwych wiadomości"></svg>
+  </div>
+
   <div class="subnav" id="subnav"></div>
 
   <div class="card" id="tech-events">
@@ -214,7 +431,7 @@
       <label class="f">Statystyki płatności hulajnogi (id)<input class="n" id="t-summary-id"></label>
       <button>Pokaż (X-Cache MISS → HIT)</button>
     </form>
-    <form id="t-raw" class="row" style="margin-top:10px">
+    <form id="t-raw" class="row" style="margin-top:12px">
       <label class="f">Metoda<select id="t-method"><option>GET</option><option>POST</option></select></label>
       <label class="f" style="flex:1;min-width:220px">Ścieżka<input id="t-path" value="/api/payments/pricing"></label>
       <label class="f" style="flex:2;min-width:220px">Ciało JSON (opcjonalnie)<input id="t-body"></label>
@@ -226,7 +443,7 @@
     <h2>Testy negatywne</h2>
     <p class="muted small">Każdy test celowo robi coś źle i sprawdza, czy system odmówi właściwym kodem HTTP. ✔ = system zachował się poprawnie.
       Kliknięcie wyniku pokazuje pełne zapytanie i odpowiedź. Testy same tworzą potrzebne dane (hulajnogi NEG-…) i używają klucza obsługi z widoku Obsługa.</p>
-    <p><button id="neg-all">▶ Uruchom wszystkie</button> <b id="neg-sum"></b></p>
+    <p><button id="neg-all">▶ Uruchom wszystkie</button><span id="neg-bar" aria-hidden="true"><i></i></span><b id="neg-sum" aria-live="polite"></b></p>
     <div class="tbl"><table id="neg-table"><thead><tr><th>test</th><th>oczekiwane</th><th>wynik</th><th></th></tr></thead><tbody id="t-neg"></tbody></table></div>
     <p class="muted small">Test ręczny 503: <code>docker compose stop scooter-service</code>, potem spróbuj utworzyć płatność albo ubezpieczenie; na koniec <code>docker compose start scooter-service</code>.</p>
   </div>
@@ -250,6 +467,19 @@
 
 </main>
 
+<div class="modal-bg" id="edit-bg">
+  <form class="modal" id="edit-form" role="dialog" aria-modal="true" aria-labelledby="edit-title">
+    <button type="button" class="x" id="edit-x" aria-label="Zamknij">&times;</button>
+    <h3 id="edit-title">Edycja hulajnogi</h3>
+    <label class="f">Nr seryjny<input id="e-serial" required></label>
+    <label class="f">Nazwa<input id="e-name" required maxlength="100"></label>
+    <label class="f">Model<input id="e-model" required maxlength="100"></label>
+    <label class="f">Kategoria<select id="e-cat"><option>S</option><option>A</option><option>B</option><option>C</option></select></label>
+    <div class="hint" id="e-hint"></div>
+    <div class="foot"><button class="primary" id="e-save">Zapisz i zakończ</button></div>
+  </form>
+</div>
+<div id="toasts" role="status" aria-live="polite"></div>
 <script>
 'use strict';
 
@@ -262,6 +492,7 @@ const STATUS_PILL = { available: 'p-ok', reserved: 'p-mute', rented: 'p-info', i
 const PAYMENT_PL = { pending: ['czeka na zapłatę', 'p-mute'], paid: ['opłacona', 'p-info'], closed: ['rozliczona', 'p-ok'],
   cancelled: ['anulowana', 'p-mute'], expired: ['rezerwacja wygasła', 'p-err'] };
 const STAFF_KEY = 'lab7-staff-key';
+const THEME_KEY = 'lab7-theme';
 const JOB_PL = { pending: 'oczekuje', in_progress: 'w trakcie', completed: 'zakończone' };
 const JOB_TYPE_PL = { inspection: 'przegląd', service: 'serwis', repair: 'naprawa' };
 const DEPOSIT = {
@@ -287,6 +518,7 @@ function el(tag, text, cls) {
   if (cls) e.className = cls;
   return e;
 }
+// Ikona statusu jest w CSS (::before), więc textContent pigułki to sam tekst statusu.
 function pill(text, cls) { return el('span', text, 'pill ' + cls); }
 function cat(c) { return el('span', c, 'cat cat-' + c); }
 function pretty(text) { try { return JSON.stringify(JSON.parse(text), null, 2); } catch (e) { return text; } }
@@ -294,6 +526,100 @@ function cut(text, n) { return text.length > n ? text.slice(0, n) + '…' : text
 function detailOf(r) { return r.data && typeof r.data.detail === 'string' ? r.data.detail : cut(r.text, 140); }
 function fmtDate(iso) { return iso ? new Date(iso).toLocaleString('pl-PL', { dateStyle: 'short', timeStyle: 'short' }) : '–'; }
 function staffKey() { return ($('staff-key') && $('staff-key').value.trim()) || ''; }
+
+// ------------------------------------------------------------- ruch: pomocniki (animacje tylko transform/opacity)
+
+function reduced() { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }
+
+// Kwota „dolicza się” ok. 300 ms zamiast się podmieniać.
+function tweenMoney(node, to, fmt) {
+  fmt = fmt || zl;
+  const from = node._v === undefined ? to : node._v;
+  node._v = to;
+  cancelAnimationFrame(node._raf);
+  if (reduced() || from === to) { node.textContent = fmt(to); return; }
+  const t0 = performance.now(), D = 300;
+  const step = now => {
+    const k = Math.min(1, (now - t0) / D), e = 1 - Math.pow(1 - k, 3);
+    node.textContent = fmt(from + (to - from) * e);
+    if (k < 1) node._raf = requestAnimationFrame(step);
+  };
+  node._raf = requestAnimationFrame(step);
+}
+
+// Różnicowa synchronizacja listy: węzły o tej samej sygnaturze zostają (nic się nie restartuje),
+// nowe wjeżdżają, zmienione są podmieniane z krótkim podświetleniem. Klucze po id.
+function syncList(box, items, keyOf, sigOf, build, emptyNode) {
+  const old = box._rows || (box._rows = new Map());
+  const first = !box._init;
+  box._init = true;
+  box.querySelectorAll(':scope > .ph').forEach(n => n.remove());
+  if (!items.length) {
+    old.forEach(r => r.el.remove()); old.clear();
+    const n = emptyNode ? emptyNode() : null;
+    if (n) { n.classList.add('ph'); box.append(n); }
+    return;
+  }
+  const seen = new Set(), nodes = [];
+  items.forEach((it, i) => {
+    const k = keyOf(it), sg = sigOf(it);
+    seen.add(k);
+    let r = old.get(k);
+    if (!r || r.sig !== sg) {
+      const node = build(it, i);
+      node.classList.add(r ? 'flash' : (first ? 'enter' : 'enter'));
+      if (first) node.style.setProperty('--i', Math.min(i, 12));
+      if (r) r.el.replaceWith(node);
+      r = { sig: sg, el: node };
+      old.set(k, r);
+    }
+    nodes.push(r.el);
+  });
+  for (const [k, r] of old) if (!seen.has(k)) { r.el.remove(); old.delete(k); }
+  nodes.forEach((n, i) => { if (box.children[i] !== n) box.insertBefore(n, box.children[i] || null); });
+}
+
+function skeletonRows(tb, cols, n) {
+  tb.replaceChildren();
+  for (let i = 0; i < (n || 3); i++) {
+    const tr = el('tr', null, 'sk ph');
+    for (let c = 0; c < cols; c++) { const td = el('td'); td.append(el('div', null, 'sk-bar')); tr.append(td); }
+    tb.append(tr);
+  }
+}
+function skeletonCards(box, n) { box.replaceChildren(); for (let i = 0; i < (n || 3); i++) { const d = el('div', null, 'sk-card ph'); box.append(d); } }
+
+function toast(text, ok) {
+  const box = $('toasts');
+  while (box.children.length >= 4) box.firstChild.remove();
+  const t = el('div', text, 'toast ' + (ok === true ? 'ok' : ok === false ? 'err' : ''));
+  box.append(t);
+  setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 300); }, ok === false ? 6000 : 4000);
+}
+
+// Motyw: zapisany wybór, w razie braku prefers-color-scheme; domyślnie ciemny.
+function applyTheme(name) {
+  document.documentElement.setAttribute('data-theme', name);
+  const b = $('theme-toggle');
+  if (b) { b.textContent = name === 'dark' ? '☾' : '☀'; b.setAttribute('aria-label', name === 'dark' ? 'Przełącz na motyw jasny' : 'Przełącz na motyw ciemny'); }
+}
+function initTheme() {
+  let saved = null;
+  try { saved = localStorage.getItem(THEME_KEY); } catch (e) { /* bez pamięci przeglądarki */ }
+  const prefersLight = window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches;
+  applyTheme(saved === 'light' || saved === 'dark' ? saved : (prefersLight ? 'light' : 'dark'));
+  $('theme-toggle').onclick = () => {
+    const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    applyTheme(next);
+    try { localStorage.setItem(THEME_KEY, next); } catch (e) { /* */ }
+  };
+}
+
+// Przejście widoku (View Transitions API) z płynnym fallbackiem CSS.
+function withTransition(fn) {
+  if (document.startViewTransition && !reduced()) { try { document.startViewTransition(fn); return; } catch (e) { /* fallback */ } }
+  fn();
+}
 
 // ------------------------------------------------------------- zapytania i log
 
@@ -324,23 +650,37 @@ async function call(method, path, body, silent, opts) {
 }
 
 function renderLog() {
-  const tb = $('log');
-  tb.replaceChildren();
-  for (const r of logRows) {
-    const tr = el('tr');
-    tr.append(el('td', r.t), el('td', r.method), el('td', r.path), el('td', r.status || 'ERR', r.status >= 200 && r.status < 300 ? 'ok' : 'err'),
-      el('td', r.cache), el('td', r.gw), el('td', r.ms), el('td', cut(r.text, 110), 'mono'));
-    tr.onclick = () => { $('detail').textContent = r.method + ' ' + r.path + ' -> ' + r.status + '\n' + pretty(r.text); };
-    tb.append(tr);
-  }
+  const tb = $('log'), fresh = [];
+  for (const r of logRows) if (!logDom.has(r)) { logDom.set(r, buildLogRow(r)); fresh.push(r); }
+  const keep = new Set(logRows.map(r => logDom.get(r)));
+  [...tb.children].forEach(n => { if (!keep.has(n)) n.remove(); });
+  logRows.forEach((r, i) => { const tr = logDom.get(r); if (tb.children[i] !== tr) tb.insertBefore(tr, tb.children[i] || null); });
+  fresh.forEach(r => { logDom.get(r).classList.add('enter'); });
   $('log-count').textContent = logRows.length ? '(' + logRows.length + ' zapytań)' : '';
+  fresh.slice().reverse().forEach(onLogRow);   // mapa architektury reaguje na prawdziwe wywołania
+}
+
+// Log zapytań: nowe wiersze wjeżdżają od góry, istniejące nie są przebudowywane.
+const logDom = new WeakMap();
+function buildLogRow(r) {
+  const tr = el('tr'), keyed = / \+klucz$/.test(r.method), ok = r.status >= 200 && r.status < 300;
+  const m = el('td', r.method.replace(/ \+klucz$/, ''));
+  if (keyed) { const k = el('span', '🔑', 'keyic'); k.title = 'Wysłano z kluczem obsługi (X-Staff-Key)'; k.setAttribute('aria-label', 'z kluczem obsługi'); m.append(k); }
+  const code = el('td'); code.append(el('span', r.status || 'ERR', 'code ' + (ok ? 'ok' : 'err')));
+  tr.append(el('td', r.t), m, el('td', r.path, 'mono'), code,
+    el('td', r.cache), el('td', r.gw), el('td', r.ms, 'num'), el('td', cut(r.text, 110), 'mono'));
+  tr.tabIndex = 0;
+  const open = () => { $('detail').textContent = r.method + ' ' + r.path + ' -> ' + r.status + '\n' + pretty(r.text); };
+  tr.onclick = open;
+  tr.onkeydown = e => { if (e.key === 'Enter') open(); };
+  return tr;
 }
 
 function showDetail(label, r) {
   $('detail').textContent = label + ' -> ' + r.status + (r.cache ? '   (X-Cache: ' + r.cache + ')' : '') + '\n' + pretty(r.text);
 }
 
-function flashText(text, ok) { const f = $('flash'); f.textContent = text; f.className = ok ? 'ok' : 'err'; }
+function flashText(text, ok) { const f = $('flash'); f.textContent = text; f.className = ok ? 'ok' : 'err'; toast(text, !!ok); }
 function flash(label, r) { flashText(label + ': ' + (r.ok ? 'OK' : r.status + ' ' + detailOf(r)), r.ok); }
 
 async function act(label, method, path, body) {
@@ -369,25 +709,47 @@ async function loadClientScooters() {
   const f = $('c-filter').value;
   const r = await call('GET', '/api/scooters?status=available' + (f ? '&category=' + f : ''), undefined, true);
   const box = $('c-scooters');
-  box.replaceChildren();
-  if (!r.ok) { box.append(el('p', 'Nie udało się pobrać hulajnóg (' + r.status + ' ' + detailOf(r) + ').', 'err')); return; }
-  if (!r.data.length) { box.append(el('p', 'Brak dostępnych hulajnóg. Dodaj je w zakładce Obsługa.', 'muted')); }
+  if (!r.ok) { syncList(box, [], null, null, null, () => el('p', 'Nie udało się pobrać hulajnóg (' + r.status + ' ' + detailOf(r) + ').', 'err')); return; }
   if (chosen.scooter && !r.data.some(s => s.id === chosen.scooter.id)) chooseScooter(null);
-  for (const s of r.data) {
-    const b = el('button', null, 'pick' + (chosen.scooter && chosen.scooter.id === s.id ? ' sel' : ''));
-    const t = el('div', null, 't'); t.append(el('span', s.name), cat(s.category));
-    b.append(t, el('div', s.model, 'small'), el('div', 'SN ' + s.serial_number, 'muted small mono'),
-      el('div', pricing[s.category] ? zl(pricing[s.category]) + ' / dzień' : '', 'small'));
-    b.onclick = () => chooseScooter(s);
-    box.append(b);
-  }
+  syncList(box, r.data, s => s.id,
+    s => JSON.stringify([s.id, s.name, s.model, s.serial_number, s.category, !!(chosen.scooter && chosen.scooter.id === s.id), pricing[s.category]]),
+    s => {
+      const b = el('button', null, 'pick c-' + s.category + (chosen.scooter && chosen.scooter.id === s.id ? ' sel' : ''));
+      b.type = 'button';
+      const t = el('div', null, 't'); t.append(el('span', s.name), cat(s.category));
+      b.append(el('span', null, 'bar-c'), t, el('div', s.model, 'small'), el('div', 'SN ' + s.serial_number, 'muted small mono'),
+        el('div', pricing[s.category] ? zl(pricing[s.category]) + ' / dzień' : '', 'small num'));
+      b.onclick = () => chooseScooter(s, b);
+      return b;
+    },
+    () => el('p', 'Brak dostępnych hulajnóg. Dodaj je w zakładce Obsługa.', 'muted'));
 }
 
-function chooseScooter(s) {
+// Znaczniki kroków 1–3: animowany ✓, gdy krok jest ukończony.
+function markSteps() {
+  const done = [!!chosen.scooter, !!chosen.scooter && rentalDays() !== null, !!chosen.policy, false];
+  ['c-step1', 'c-step2', 'c-step3', 'c-step4'].forEach((id, i) => {
+    const no = $(id).querySelector('.no');
+    if (no.classList.contains('done') !== done[i]) { no.classList.toggle('done', done[i]); no.textContent = done[i] ? '✓' : String(i + 1); }
+  });
+}
+
+function chooseScooter(s, tile) {
   chosen.scooter = s;
   chosen.policy = null;
-  for (const id of ['c-step2', 'c-step3', 'c-step4']) $(id).hidden = !s;
-  $('c-progress').replaceChildren();
+  const apply = () => {
+    for (const id of ['c-step2', 'c-step3', 'c-step4']) $(id).hidden = !s;
+    $('c-progress').replaceChildren();
+    const chip = $('c-chosen');
+    chip.replaceChildren();
+    if (tile) tile.style.viewTransitionName = '';
+    chip.style.viewTransitionName = s && tile ? 'picked' : '';
+    if (s) chip.append(cat(s.category), el('span', s.name + ' · ' + s.model));
+    markSteps();
+  };
+  // Wybrany kafelek „leci” do znacznika w kroku 2 (View Transitions); bez wsparcia po prostu się pojawia.
+  if (s && tile && document.startViewTransition && !reduced()) { tile.style.viewTransitionName = 'picked'; document.startViewTransition(apply); }
+  else apply();
   if (s) { loadClientScooters(); loadClientPolicies(); updateSummary(); }
 }
 
@@ -396,48 +758,102 @@ function rentalPrice() { const d = rentalDays(); return chosen.scooter && d ? d 
 
 async function loadClientPolicies() {
   const box = $('c-policies');
-  box.replaceChildren();
-  const r = await call('GET', '/api/policies?active=true&category=' + chosen.scooter.category, undefined, true);
-  if (!r.ok) { box.append(el('p', 'Katalog polis niedostępny (' + r.status + ').', 'err')); return; }
-  if (!r.data.length) box.append(el('p', 'Brak polis dla tej kategorii.', 'muted'));
+  const scooter = chosen.scooter;
+  if (!scooter) return;
+  const r = await call('GET', '/api/policies?active=true&category=' + scooter.category, undefined, true);
+  if (!chosen.scooter) return;
+  if (!r.ok) { syncList(box, [], null, null, null, () => el('p', 'Katalog polis niedostępny (' + r.status + ').', 'err')); return; }
   const price = rentalPrice() || 0;
-  for (const p of r.data) {
-    const b = el('button', null, 'pick' + (chosen.policy && chosen.policy.id === p.id ? ' sel' : ''));
-    const t = el('div', null, 't'); t.append(el('span', p.name), el('span', p.rate_percent + '%', 'small'));
-    b.append(t, el('div', p.provider, 'muted small'), el('div', p.conditions, 'small'),
-      el('div', 'Składka ok. ' + zl(price * p.rate_percent / 100) + ' · kaucja ' + zl(p.deposits[chosen.scooter.category]), 'small'),
-      el('div', 'Limit odszkodowania ' + zl(p.max_coverage_pln), 'muted small'));
-    b.onclick = () => { chosen.policy = p; loadClientPolicies(); updateSummary(); };
-    box.append(b);
-  }
+  syncList(box, r.data, p => p.id,
+    p => JSON.stringify([p, Math.round(price * 100), scooter.category, !!(chosen.policy && chosen.policy.id === p.id)]),
+    p => {
+      const b = el('button', null, 'pick c-' + scooter.category + (chosen.policy && chosen.policy.id === p.id ? ' sel' : ''));
+      b.type = 'button';
+      const t = el('div', null, 't'); t.append(el('span', p.name), el('span', p.rate_percent + '%', 'small num'));
+      b.append(el('span', null, 'bar-c'), t, el('div', p.provider, 'muted small'), el('div', p.conditions, 'small'),
+        el('div', 'Składka ok. ' + zl(price * p.rate_percent / 100) + ' · kaucja ' + zl(p.deposits[scooter.category]), 'small num'),
+        el('div', 'Limit odszkodowania ' + zl(p.max_coverage_pln), 'muted small num'));
+      b.onclick = () => { chosen.policy = p; loadClientPolicies(); updateSummary(); };
+      return b;
+    },
+    () => el('p', 'Brak polis dla tej kategorii.', 'muted'));
 }
 
+// Podsumowanie: struktura stała, kwoty „doliczają się” (tween), gdy zmieni się liczba dni lub polisa.
+const sumPrev = {};
 function updateSummary() {
   const price = rentalPrice();
-  $('c-rental-price').textContent = price === null ? 'podaj 1–30 dni' : zl(price);
+  const rp = $('c-rental-price');
+  if (price === null) { rp.textContent = 'podaj 1–30 dni'; rp._v = undefined; } else tweenMoney(rp, price);
+  markSteps();
   const box = $('c-summary');
-  box.replaceChildren();
-  if (price === null) return;
-  const lines = [['Wypożyczenie (' + rentalDays() + ' dni × ' + zl(pricing[chosen.scooter.category]) + ')', price]];
+  if (price === null) { box.replaceChildren(); box._sig = ''; return; }
+  const lines = [{ k: 'rent', label: 'Wypożyczenie (' + rentalDays() + ' dni × ' + zl(pricing[chosen.scooter.category]) + ')', v: price }];
   if (chosen.policy) {
-    const premium = Math.round(price * chosen.policy.rate_percent) / 100;
-    lines.push(['Składka „' + chosen.policy.name + '” (' + chosen.policy.rate_percent + '%)', premium]);
-    lines.push(['Kaucja zwrotna', chosen.policy.deposits[chosen.scooter.category]]);
+    lines.push({ k: 'prem', label: 'Składka „' + chosen.policy.name + '” (' + chosen.policy.rate_percent + '%)', v: Math.round(price * chosen.policy.rate_percent) / 100 });
+    lines.push({ k: 'dep', label: 'Kaucja zwrotna', v: chosen.policy.deposits[chosen.scooter.category] });
   }
-  let total = 0;
-  for (const [label, v] of lines) { total += v; box.append(el('span', label), el('span', zl(v))); }
-  box.append(el('span', 'Razem', 'tot'), el('span', zl(total), 'tot'));
+  const total = lines.reduce((a, l) => a + l.v, 0);
+  lines.push({ k: 'tot', label: 'Razem', v: total, cls: 'tot' });
+  const sig = lines.map(l => l.k).join(',') + (chosen.policy ? '+note' : '');
+  if (box._sig !== sig) {
+    box._sig = sig;
+    box.replaceChildren();
+    for (const l of lines) {
+      const lab = el('span', l.label, l.cls), val = el('span', '', (l.cls || '') + ' num');
+      lab.dataset.k = l.k; val.dataset.k = l.k; val._v = sumPrev[l.k];
+      box.append(lab, val);
+    }
+    if (chosen.policy) {
+      const note = el('span', null, 'muted small'); note.id = 'c-sum-note'; note.style.gridColumn = '1 / -1';
+      box.append(note);
+    }
+  }
+  for (const l of lines) {
+    box.querySelector('span[data-k="' + l.k + '"]').textContent = l.label;   // etykieta (zmienia się z liczbą dni)
+    const val = box.querySelectorAll('span[data-k="' + l.k + '"]')[1];
+    tweenMoney(val, l.v);
+    sumPrev[l.k] = l.v;
+  }
   if (chosen.policy) {
     const dep = chosen.policy.deposits[chosen.scooter.category];
-    box.append(el('span', 'Szkoda do ' + zl(dep) + ' z kaucji, nadwyżka z polisy do ' + zl(chosen.policy.max_coverage_pln) +
-      ' · spóźnienie ' + zl(1.5 * pricing[chosen.scooter.category]) + ' za dzień', 'muted small'), el('span', ''));
+    $('c-sum-note').textContent = 'Szkoda do ' + zl(dep) + ' z kaucji, nadwyżka z polisy do ' + zl(chosen.policy.max_coverage_pln) +
+      ' · spóźnienie ' + zl(1.5 * pricing[chosen.scooter.category]) + ' za dzień';
   }
   $('c-pay').disabled = !chosen.policy;
   $('c-pay').title = chosen.policy ? '' : 'Najpierw wybierz ubezpieczenie';
 }
 
+// Oś sagi „Zapłać i jedź”: 4 etapy (oczekuje / w toku / OK / błąd / cofnięty). aria-live na liście.
+let saga = null;
+function sagaInit(labels) {
+  const ul = $('c-progress');
+  ul.replaceChildren();
+  saga = labels.map(l => {
+    const li = el('li'), ic = el('span', '·', 'ic'), lbl = el('span', l, 'lbl');
+    ic.setAttribute('aria-hidden', 'true');
+    li.dataset.state = 'wait';
+    li.append(ic, lbl);
+    ul.append(li);
+    return { li: li, ic: ic, lbl: lbl };
+  });
+}
+const SAGA_ICON = { ok: '✔', err: '✖', undo: '↶', busy: '…', wait: '·' };
+function sagaSet(i, state, text) {
+  const s = saga && saga[i];
+  if (!s) return;
+  s.li.dataset.state = state;
+  s.ic.textContent = SAGA_ICON[state] || '·';
+  if (text) s.lbl.textContent = text;
+}
+const LOCK_SVG = '<svg class="lock" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="14" width="20" height="14" rx="3"/><path class="shackle" d="M10 14V10a6 6 0 0 1 12 0v4"/></svg>';
+
+// Dodatkowa linia pod osią (komunikaty końcowe i cofanie).
 function progress(text, state) {
-  const li = el('li', (state === 'ok' ? '✔ ' : state === 'err' ? '✘ ' : '… ') + text, state === 'ok' ? 'ok' : state === 'err' ? 'err' : 'muted');
+  const li = el('li', null, 'plain' + (state === 'rb' ? ' rb' : ''));
+  li.dataset.state = state === 'rb' ? 'ok' : state;
+  const ic = el('span', SAGA_ICON[state] || '·', 'ic'); ic.setAttribute('aria-hidden', 'true');
+  li.append(ic, el('span', (state === 'ok' ? '✔ ' : state === 'err' ? '✘ ' : state === 'busy' ? '… ' : '') + text, 'lbl ' + (state === 'ok' ? 'ok' : state === 'err' ? 'err' : 'muted')));
   $('c-progress').append(li);
   return li;
 }
@@ -447,7 +863,6 @@ async function payAndRide() {
   if (!s || !p || !days) return;
   if (!$('c-form').reportValidity()) return;
   $('c-pay').disabled = true;
-  $('c-progress').replaceChildren();
   const pid = rid(), iid = rid();
   const done = { payment: false, insurance: false, paid: false };
   const steps = [
@@ -458,36 +873,39 @@ async function payAndRide() {
     }, 'insurance'],
     ['Płatność (wypożyczenie + składka + kaucja)', 'POST', '/api/payments/' + pid + '/pay', undefined, 'paid']
   ];
-  for (const [label, method, path, body, flag] of steps) {
-    const li = progress(label, 'busy');
+  sagaInit(steps.map(x => x[0]).concat(['Odblokowanie hulajnogi (PaymentCompleted → flota)']));
+  for (let n = 0; n < steps.length; n++) {
+    const [label, method, path, body, flag] = steps[n];
+    sagaSet(n, 'busy');
     const r = await call(method, path, body);
-    li.remove();
     showDetail(label + ' (' + method + ' ' + path + ')', r);
     if (!r.ok) {
-      progress(label + ': ' + r.status + ' ' + detailOf(r), 'err');
+      sagaSet(n, 'err', label + ': ' + r.status + ' ' + detailOf(r));
       flashText('Nie udało się wypożyczyć: ' + detailOf(r), false);
       await rollback(done, pid, iid);
       $('c-pay').disabled = false;
       return;
     }
     done[flag] = true;
-    progress(flag === 'paid' ? label + ': pobrano ' + zl(r.data.total_amount) : label, 'ok');
+    sagaSet(n, 'ok', flag === 'paid' ? label + ': pobrano ' + zl(r.data.total_amount) : label);
   }
   // Wypożyczenie startuje we flocie samo, po zdarzeniu PaymentCompleted (bez osobnego /rent).
-  const li = progress('Odblokowanie hulajnogi (PaymentCompleted → flota)', 'busy');
+  sagaSet(3, 'busy');
   let rented = null;
   for (let i = 0; i < 20 && !rented; i++) {
     const r = await call('GET', '/api/scooters/' + s.id, undefined, true);
     if (r.ok && r.data.status === 'rented' && r.data.rental_payment_id === pid) rented = r.data;
     else await sleep(700);
   }
-  li.remove();
-  progress(rented ? 'Hulajnoga odblokowana, zwrot do ' + fmtDate(rented.rental_due_at)
-    : 'Płatność przyjęta, flota jeszcze nie potwierdziła wypożyczenia (odśwież za chwilę)', rented ? 'ok' : 'busy');
+  if (rented) {
+    sagaSet(3, 'ok', 'Hulajnoga odblokowana, zwrot do ' + fmtDate(rented.rental_due_at));
+    saga[3].li.insertAdjacentHTML('beforeend', LOCK_SVG);
+  } else sagaSet(3, 'wait', 'Płatność przyjęta, flota jeszcze nie potwierdziła wypożyczenia (odśwież za chwilę)');
   const list = loadRentals();
   list.unshift({ sid: s.id, pid: pid, iid: iid, name: s.name, serial: s.serial_number, category: s.category, days: days, at: new Date().toISOString() });
   saveRentals(list);
   flashText(rented ? 'Miłej jazdy! Hulajnoga ' + s.name + ' jest odblokowana.' : 'Płatność przyjęta - hulajnoga zaraz zostanie odblokowana.', true);
+  if (rented) { const tl = $('toasts').lastElementChild; if (tl) tl.insertAdjacentHTML('afterbegin', LOCK_SVG); }   // „otwarta kłódka” w toaście
   chooseScooter(null);
   refresh();
 }
@@ -496,13 +914,53 @@ async function payAndRide() {
 // (zwalnia rezerwację hulajnogi). Bez tego hulajnoga byłaby zablokowana do wygaśnięcia rezerwacji.
 async function rollback(done, pid, iid) {
   if (done.paid || !done.payment) return;
-  if (done.insurance) await call('POST', '/api/insurances/' + iid + '/cancel');
+  if (done.insurance) {
+    const c = await call('POST', '/api/insurances/' + iid + '/cancel');
+    if (c.ok) sagaSet(1, 'undo');
+    progress(c.ok ? 'Ubezpieczenie anulowane (kaucja zdjęta z płatności)' : 'Nie udało się anulować ubezpieczenia (' + c.status + ')', c.ok ? 'rb' : 'err');
+  }
   const r = await call('POST', '/api/payments/' + pid + '/cancel');
-  progress(r.ok ? 'Rezerwacja zwolniona' : 'Nie udało się zwolnić rezerwacji (' + r.status + ') - wygaśnie sama', r.ok ? 'ok' : 'err');
+  if (r.ok) sagaSet(0, 'undo');
+  progress(r.ok ? 'Rezerwacja zwolniona' : 'Nie udało się zwolnić rezerwacji (' + r.status + ') - wygaśnie sama', r.ok ? 'rb' : 'err');
+}
+
+// Wodospad rozliczenia kaucji: kaucja → udział własny → wypłata ZGON → ponad limit → spóźnienie → zwrot / dopłata.
+function waterfall(i) {
+  const s = i.settlement, rows = [];
+  let bal = i.deposit_amount;
+  rows.push({ lab: 'Kaucja', from: 0, to: bal, cls: 'k', val: zl(bal) });
+  const take = (lab, amount) => {
+    if (!(amount > 0)) return;
+    const t = Math.min(bal, amount);
+    rows.push({ lab: lab, from: bal - t, to: bal, cls: 'd', val: '− ' + zl(amount) });
+    bal -= t;
+  };
+  if (s.repair_cost > 0) {
+    take('Udział własny', s.customer_damage_share);
+    if (s.insurer_payout > 0) rows.push({ lab: 'Wypłata ' + i.provider.split(' ')[0], from: 0, to: s.insurer_payout, cls: 'z', val: zl(s.insurer_payout) });
+    take('Ponad limit polisy', s.uncovered_damage);
+  }
+  take('Spóźnienie (' + s.late_days + ' dni)', s.late_fee);
+  rows.push({ lab: s.amount_due > 0 ? 'Do dopłaty' : 'Zwrot kaucji', from: 0, to: s.amount_due > 0 ? s.amount_due : s.deposit_refund, cls: s.amount_due > 0 ? 'd' : 'r',
+    val: zl(s.amount_due > 0 ? s.amount_due : s.deposit_refund) });
+  const scale = Math.max.apply(null, rows.map(r => r.to).concat([1]));
+  const wf = el('div', null, 'wf');
+  wf.setAttribute('role', 'img');
+  wf.setAttribute('aria-label', 'Wykres rozliczenia kaucji: ' + rows.map(r => r.lab + ' ' + r.val).join(', '));
+  rows.forEach((r, n) => {
+    const lane = el('div', null, 'lane'), seg = el('i', null, 'seg ' + r.cls);
+    seg.style.left = (100 * r.from / scale) + '%';
+    seg.style.width = Math.max(0.8, 100 * (r.to - r.from) / scale) + '%';
+    seg.style.setProperty('--i', n);
+    lane.append(seg);
+    wf.append(el('span', r.lab, 'lab'), lane, el('span', r.val, 'val'));
+  });
+  return wf;
 }
 
 function settlementBox(i, payment) {
   const s = i.settlement, box = el('div', null, 'settle');
+  box.append(waterfall(i));
   const sum = el('div', null, 'sum small');
   const line = (label, value, cls) => sum.append(el('span', label), el('span', value, cls));
   line('Kaucja', zl(i.deposit_amount));
@@ -522,61 +980,213 @@ function settlementBox(i, payment) {
   return box;
 }
 
+// Pasek czasu do terminu zwrotu: aktualizowany lokalnie co sekundę (bez zapytań i bez przebudowy kart).
+function duration(ms) {
+  const m = Math.floor(ms / 60000), d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), mm = m % 60;
+  return (d ? d + ' d ' : '') + (d || h ? h + ' h ' : '') + mm + ' min';
+}
+function tickDue() {
+  const now = Date.now();
+  document.querySelectorAll('.due').forEach(box => {
+    const start = Date.parse(box.dataset.start), end = Date.parse(box.dataset.due);
+    if (!(end > 0)) return;
+    const late = now > end;
+    const frac = start && end > start ? Math.min(1, Math.max(0, (now - start) / (end - start))) : (late ? 1 : 0);
+    box.querySelector('.track i').style.transform = 'scaleX(' + frac.toFixed(4) + ')';
+    box.classList.toggle('late', late);
+    box.querySelector('.txt').textContent = late ? 'Po terminie o ' + duration(now - end) + ' - każdy rozpoczęty dzień kosztuje dodatkowo z kaucji'
+      : 'Do zwrotu zostało ' + duration(end - now);
+  });
+}
+
+function buildRentalCard(x) {
+  const { rental, ins, sc, pay } = x;
+  const card = el('div', null, 'card rental');
+  const head = el('div', null, 'row');
+  head.style.justifyContent = 'space-between';
+  const title = el('div'); title.append(el('b', rental.name + ' '), cat(rental.category), el('span', '  SN ' + rental.serial + ' · ' + rental.days + ' dni', 'muted small mono'));
+  head.append(title);
+  const i = ins.ok ? ins.data : null, scooter = sc.ok ? sc.data : null, payment = pay.ok ? pay.data : null;
+  const dep = i ? i.deposit_status : null;
+  const riding = dep === 'held' && scooter && scooter.status === 'rented' && scooter.rental_payment_id === rental.pid;
+  const late = riding && scooter.rental_due_at && new Date(scooter.rental_due_at) < new Date();
+  let phase;
+  if (!i) phase = pill('dane ubezpieczenia niedostępne (' + ins.status + ')', 'p-err');
+  else if (i.settlement) phase = pill('zakończone · kaucja ' + DEPOSIT[dep][0], DEPOSIT[dep][1]);
+  else if (riding) phase = pill(late ? 'jazda trwa · PO TERMINIE' : 'jazda trwa', late ? 'p-err' : 'p-info');
+  else if (dep === 'held' && payment && payment.status === 'paid' && scooter && scooter.status === 'reserved') phase = pill('odblokowywanie…', 'p-mute');
+  else if (dep === 'held') phase = pill('zwrócona · czeka na przegląd', 'p-warn');
+  else phase = pill(DEPOSIT[dep] ? DEPOSIT[dep][0] : dep, 'p-mute');
+  head.append(phase);
+  card.append(head);
+  if (i) {
+    const s = el('div', null, 'small num');
+    s.append(el('span', 'Polisa ' + i.policy_name + ' · wypożyczenie ' + zl(i.rental_amount) + ' · składka ' + zl(i.premium) +
+      ' · kaucja ' + zl(i.deposit_amount) + ' · zapłacono ' + zl(i.total_due) + ' '));
+    card.append(s);
+    if (riding) {
+      card.append(el('div', 'Zwrot do ' + fmtDate(scooter.rental_due_at) +
+        (late ? ' - termin minął, każdy rozpoczęty dzień kosztuje ' + zl(1.5 * i.daily_rate) + ' z kaucji.' : ''), 'small ' + (late ? 'err' : 'muted')));
+      const due = el('div', null, 'due' + (late ? ' late' : ''));
+      due.dataset.start = scooter.rented_at || ''; due.dataset.due = scooter.rental_due_at || '';
+      const track = el('div', null, 'track'); track.append(el('i'));
+      due.append(track, el('div', '', 'txt num'));
+      card.append(due);
+    }
+    if (i.damage_description) card.append(el('p', 'Przegląd #' + i.inspection_job_id + ' wykazał uszkodzenia: „' + i.damage_description + '”.', 'small err'));
+    if (i.settlement) card.append(settlementBox(i, payment));
+  }
+  if (riding) {
+    const b = el('button', 'Zwróć hulajnogę', 'primary');
+    b.style.marginTop = '8px';
+    b.onclick = async () => { b.disabled = true; await act('Zwrot hulajnogi ' + rental.name, 'POST', '/api/scooters/' + rental.sid + '/return'); };
+    card.append(b);
+  }
+  return card;
+}
+
 async function renderRentals() {
   const list = loadRentals(), box = $('c-rentals');
-  if (!list.length) { box.replaceChildren(el('p', 'Brak wypożyczeń w tej przeglądarce.', 'muted')); return; }
-  const cards = [];
+  const listEl = box.querySelector('.rental-list'), empty = box.querySelector('.rental-empty'), clear = box.querySelector('.rental-clear');
+  empty.hidden = list.length > 0; clear.hidden = !list.length;
+  if (!list.length) { syncList(listEl, [], null, null, null, null); return; }
+  const rows = [];
   for (const rental of list.slice(0, 8)) {
     const [ins, sc, pay] = await Promise.all([
       call('GET', '/api/insurances/' + rental.iid, undefined, true),
       call('GET', '/api/scooters/' + rental.sid, undefined, true),
       call('GET', '/api/payments/' + rental.pid, undefined, true)
     ]);
-    const card = el('div', null, 'card rental');
-    const head = el('div', null, 'row');
-    head.style.justifyContent = 'space-between';
-    const title = el('div'); title.append(el('b', rental.name + ' '), cat(rental.category), el('span', '  SN ' + rental.serial + ' · ' + rental.days + ' dni', 'muted small mono'));
-    head.append(title);
-    const i = ins.ok ? ins.data : null, scooter = sc.ok ? sc.data : null, payment = pay.ok ? pay.data : null;
-    const dep = i ? i.deposit_status : null;
-    const riding = dep === 'held' && scooter && scooter.status === 'rented' && scooter.rental_payment_id === rental.pid;
-    const late = riding && scooter.rental_due_at && new Date(scooter.rental_due_at) < new Date();
-    let phase;
-    if (!i) phase = pill('dane ubezpieczenia niedostępne (' + ins.status + ')', 'p-err');
-    else if (i.settlement) phase = pill('zakończone · kaucja ' + DEPOSIT[dep][0], DEPOSIT[dep][1]);
-    else if (riding) phase = pill(late ? 'jazda trwa · PO TERMINIE' : 'jazda trwa', late ? 'p-err' : 'p-info');
-    else if (dep === 'held' && payment && payment.status === 'paid' && scooter && scooter.status === 'reserved') phase = pill('odblokowywanie…', 'p-mute');
-    else if (dep === 'held') phase = pill('zwrócona · czeka na przegląd', 'p-warn');
-    else phase = pill(DEPOSIT[dep] ? DEPOSIT[dep][0] : dep, 'p-mute');
-    head.append(phase);
-    card.append(head);
-    if (i) {
-      const s = el('div', null, 'small');
-      s.append(el('span', 'Polisa ' + i.policy_name + ' · wypożyczenie ' + zl(i.rental_amount) + ' · składka ' + zl(i.premium) +
-        ' · kaucja ' + zl(i.deposit_amount) + ' · zapłacono ' + zl(i.total_due) + ' '));
-      card.append(s);
-      if (riding) card.append(el('div', 'Zwrot do ' + fmtDate(scooter.rental_due_at) +
-        (late ? ' - termin minął, każdy rozpoczęty dzień kosztuje ' + zl(1.5 * i.daily_rate) + ' z kaucji.' : ''), 'small ' + (late ? 'err' : 'muted')));
-      if (i.damage_description) card.append(el('p', 'Przegląd #' + i.inspection_job_id + ' wykazał uszkodzenia: „' + i.damage_description + '”.', 'small err'));
-      if (i.settlement) card.append(settlementBox(i, payment));
-    }
-    if (riding) {
-      const b = el('button', 'Zwróć hulajnogę', 'primary');
-      b.style.marginTop = '8px';
-      b.onclick = async () => { b.disabled = true; await act('Zwrot hulajnogi ' + rental.name, 'POST', '/api/scooters/' + rental.sid + '/return'); };
-      card.append(b);
-    }
-    cards.push(card);
+    rows.push({ rental: rental, ins: ins, sc: sc, pay: pay });
   }
-  const clear = el('button', 'Wyczyść historię w tej przeglądarce');
-  clear.onclick = () => { saveRentals([]); renderRentals(); };
-  box.replaceChildren(...cards, clear);
+  const now = Date.now();
+  syncList(listEl, rows, x => x.rental.pid,
+    x => JSON.stringify([x.ins.status, x.ins.data, x.sc.status, x.sc.data && [x.sc.data.status, x.sc.data.rental_payment_id, x.sc.data.rental_due_at, x.sc.data.rented_at],
+      x.pay.status, x.pay.data && [x.pay.data.status, x.pay.data.settled_at], !!(x.sc.data && x.sc.data.rental_due_at && Date.parse(x.sc.data.rental_due_at) < now)]),
+    buildRentalCard, null);
+  tickDue();
 }
 
 // ------------------------------------------------------------- widok obsługi
 
-function emptyRow(tb, cols, text) { const tr = el('tr'), td = el('td', text || '(pusto)', 'muted'); td.colSpan = cols; tr.append(td); tb.append(tr); }
+function emptyTr(cols, text) { const tr = el('tr'), td = el('td', text || '(pusto)', 'muted'); td.colSpan = cols; tr.append(td); return tr; }
+function emptyRow(tb, cols, text) { tb.append(emptyTr(cols, text)); }
 function btn(label, handler, cls) { const b = el('button', label, cls); b.onclick = handler; return b; }
+const sj = JSON.stringify;
+
+// Kanban przeglądów: karty zostają, gdy się nie zmieniły; zmiana statusu przenosi kartę między kolumnami (FLIP).
+const kanban = new Map();
+function buildInspectionCard(j) {
+  const card = el('article', null, 'kcard'), actions = el('div');
+  const top = el('div', null, 'top');
+  top.append(el('b', '#' + j.id + ' · hulajnoga ' + j.scooter_id, 'num'),
+    j.result ? pill(j.result === 'ok' ? 'sprawna' : 'uszkodzona', j.result === 'ok' ? 'p-ok' : 'p-err')
+      : pill(JOB_PL[j.status], j.status === 'in_progress' ? 'p-info' : 'p-warn'));
+  card.append(top, el('div', j.description, 'small muted'));
+  if (j.status === 'pending') actions.append(btn('Rozpocznij', () => act('Przegląd #' + j.id, 'POST', '/api/jobs/' + j.id + '/start')));
+  if (j.status === 'in_progress') {
+    // Opis usterki i wycena naprawy: wpisywane przed „Uszkodzona”; szkic przeżywa odświeżanie.
+    const draft = damageDrafts[j.id] || (damageDrafts[j.id] = { text: '', cost: '' });
+    const note = el('textarea');
+    note.rows = 2; note.maxLength = 500; note.className = 'dmg';
+    note.placeholder = 'Co jest nie tak? (wymagane przy „Uszkodzona”)';
+    note.setAttribute('aria-label', 'Opis usterki, przegląd #' + j.id);
+    note.value = draft.text;
+    note.oninput = () => { draft.text = note.value; };
+    const cost = el('input', null, 'dmg');
+    cost.type = 'number'; cost.min = '1'; cost.max = '50000'; cost.step = '0.01';
+    cost.placeholder = 'koszt naprawy zł';
+    cost.setAttribute('aria-label', 'Koszt naprawy w złotych, przegląd #' + j.id);
+    cost.value = draft.cost;
+    cost.oninput = () => { draft.cost = cost.value; };
+    const damaged = async () => {
+      const text = note.value.trim(), amount = Number(cost.value);
+      if (text.length < 3) { flashText('Przegląd #' + j.id + ': opisz usterkę (min. 3 znaki), zanim oznaczysz hulajnogę jako uszkodzoną.', false); note.focus(); return; }
+      if (!(amount > 0)) { flashText('Przegląd #' + j.id + ': wyceń naprawę - od kosztu zależy rozliczenie kaucji klienta.', false); cost.focus(); return; }
+      const r = await act('Przegląd #' + j.id + ': uszkodzona', 'POST', '/api/jobs/' + j.id + '/complete', { result: 'damaged', damage_description: text, repair_cost: amount });
+      if (r.ok) delete damageDrafts[j.id];
+    };
+    const box = el('div', null, 'dmgbox');
+    box.append(note, cost);
+    actions.append(box, btn('Sprawna', () => act('Przegląd #' + j.id + ': sprawna', 'POST', '/api/jobs/' + j.id + '/complete', { result: 'ok' })),
+      document.createTextNode(' '), btn('Uszkodzona', damaged, 'danger'));
+  }
+  if (j.status === 'completed') {
+    if (j.damage_description) card.append(el('div', j.damage_description, 'small err'));
+    if (j.repair_cost) card.append(el('div', 'wycena ' + zl(j.repair_cost), 'small num'));
+    if (j.scooter_status_after) card.append(el('div', '→ ' + (STATUS_PL[j.scooter_status_after] || j.scooter_status_after), 'muted small'));
+  }
+  card.append(actions);
+  return card;
+}
+
+function syncKanban(inspections, errorText) {
+  const cols = {};
+  document.querySelectorAll('#s-inspections .kcol').forEach(c => { cols[c.dataset.st] = c; });
+  const rects = new Map();
+  kanban.forEach((r, k) => rects.set(k, r.el.getBoundingClientRect()));
+  const seen = new Set(), want = { pending: [], in_progress: [], completed: [] };
+  for (const j of inspections) {
+    seen.add(j.id);
+    const sg = sj([j.status, j.result, j.damage_description, j.repair_cost, j.scooter_status_after, j.description, j.scooter_id]);
+    let r = kanban.get(j.id);
+    if (!r || r.sig !== sg) {
+      const node = buildInspectionCard(j);
+      if (!r) node.classList.add('enter'); else r.el.remove();
+      r = { sig: sg, el: node };
+      kanban.set(j.id, r);
+    }
+    (want[j.status] || want.pending).push(r.el);
+  }
+  for (const [k, r] of kanban) if (!seen.has(k)) { r.el.remove(); kanban.delete(k); }
+  for (const st of Object.keys(cols)) {
+    const list = cols[st].querySelector('.klist');
+    list.querySelectorAll(':scope > .kempty').forEach(n => n.remove());
+    want[st].forEach((n, i) => { if (list.children[i] !== n) list.insertBefore(n, list.children[i] || null); });
+    if (!want[st].length) list.append(el('div', st === 'pending' && errorText ? errorText : 'Brak przeglądów.', 'kempty'));
+    cols[st].querySelector('.count').textContent = want[st].length;
+  }
+  if (reduced()) return;
+  kanban.forEach((r, k) => {
+    const o = rects.get(k);
+    if (!o) return;
+    const n = r.el.getBoundingClientRect(), dx = o.left - n.left, dy = o.top - n.top;
+    if (Math.abs(dx) + Math.abs(dy) > 1) {
+      r.el.animate([{ transform: 'translate(' + dx + 'px,' + dy + 'px)' }, { transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    }
+  });
+}
+
+function pillFor(status) { return pill(JOB_PL[status], status === 'completed' ? 'p-ok' : status === 'in_progress' ? 'p-info' : 'p-warn'); }
+
+function ring(value) {
+  const full = value >= SERVICE_INTERVAL, wrap = el('div', null, 'ring' + (full ? ' full' : ''));
+  const frac = Math.min(1, value / SERVICE_INTERVAL);
+  wrap.innerHTML = '<svg viewBox="0 0 44 44" aria-hidden="true"><circle class="bg" cx="22" cy="22" r="18"/><circle class="fg" cx="22" cy="22" r="18" style="stroke-dashoffset:' + (113.1 * (1 - frac)).toFixed(1) + '"/></svg>';
+  wrap.append(el('b', value + '/' + SERVICE_INTERVAL, 'num'));
+  wrap.title = 'Wypożyczenia do serwisu: ' + value + ' z ' + SERVICE_INTERVAL;
+  return wrap;
+}
+
+function buildFleetCard(s) {
+  const card = el('article', null, 'fcard c-' + s.category), main = el('div');
+  const nm = el('div', null, 'nm'); nm.append(cat(s.category), document.createTextNode(' ' + s.name));
+  main.append(nm, el('div', s.model, 'small'), el('div', '#' + s.id + ' · SN ' + s.serial_number, 'muted small mono'));
+  const st = el('div'); st.style.marginTop = '6px';
+  st.append(pill(STATUS_PL[s.status] || s.status, STATUS_PILL[s.status] || 'p-mute'));
+  main.append(st);
+  if (s.status === 'reserved') main.append(el('div', 'płatność #' + s.reserved_payment_id + ' do ' + fmtDate(s.reserved_until), 'muted small'));
+  if (s.status === 'rented' && s.rental_due_at) {
+    const late = new Date(s.rental_due_at) < new Date();
+    main.append(el('div', (late ? 'PO TERMINIE, ' : '') + 'zwrot do ' + fmtDate(s.rental_due_at), 'small ' + (late ? 'err' : 'muted')));
+  }
+  const acts = el('div', null, 'acts');
+  acts.append(btn('Edytuj', () => editScooter(s)),
+    btn('Usuń', () => { if (confirm('Usunąć hulajnogę #' + s.id + '?')) act('Usunięcie hulajnogi #' + s.id, 'DELETE', '/api/scooters/' + s.id); }));
+  main.append(acts);
+  card.append(main, ring(s.rentals_since_service));
+  return card;
+}
 
 async function loadStaff() {
   const [jobs, fleet, ins, pol, pays] = await Promise.all([
@@ -587,129 +1197,78 @@ async function loadStaff() {
   const order = { in_progress: 0, pending: 1, completed: 2 };
   const sorted = jobs.ok ? jobs.data.slice().sort((a, b) => order[a.status] - order[b.status] || b.id - a.id) : [];
 
-  const ti = $('s-inspections'); ti.replaceChildren();
-  const inspections = sorted.filter(j => j.type === 'inspection');
-  if (!jobs.ok) emptyRow(ti, 6, 'Maintenance niedostępny (' + jobs.status + ')');
-  else if (!inspections.length) emptyRow(ti, 6, 'Brak przeglądów.');
-  for (const j of inspections) {
-    const tr = el('tr'), actions = el('td');
-    if (j.status === 'pending') actions.append(btn('Rozpocznij', () => act('Przegląd #' + j.id, 'POST', '/api/jobs/' + j.id + '/start')));
-    if (j.status === 'in_progress') {
-      // Opis usterki i wycena naprawy: wpisywane przed „Uszkodzona”; szkic przeżywa odświeżanie tabeli co 5 s.
-      const draft = damageDrafts[j.id] || (damageDrafts[j.id] = { text: '', cost: '' });
-      const note = el('textarea');
-      note.rows = 2; note.maxLength = 500; note.className = 'dmg';
-      note.placeholder = 'Co jest nie tak? (wymagane przy „Uszkodzona”)';
-      note.value = draft.text;
-      note.oninput = () => { draft.text = note.value; };
-      const cost = el('input', null, 'dmg');
-      cost.type = 'number'; cost.min = '1'; cost.max = '50000'; cost.step = '0.01';
-      cost.placeholder = 'koszt naprawy zł';
-      cost.value = draft.cost;
-      cost.oninput = () => { draft.cost = cost.value; };
-      const damaged = async () => {
-        const text = note.value.trim(), amount = Number(cost.value);
-        if (text.length < 3) { flashText('Przegląd #' + j.id + ': opisz usterkę (min. 3 znaki), zanim oznaczysz hulajnogę jako uszkodzoną.', false); note.focus(); return; }
-        if (!(amount > 0)) { flashText('Przegląd #' + j.id + ': wyceń naprawę - od kosztu zależy rozliczenie kaucji klienta.', false); cost.focus(); return; }
-        const r = await act('Przegląd #' + j.id + ': uszkodzona', 'POST', '/api/jobs/' + j.id + '/complete', { result: 'damaged', damage_description: text, repair_cost: amount });
-        if (r.ok) delete damageDrafts[j.id];
-      };
-      actions.append(note, cost, el('br'),
-        btn('Sprawna', () => act('Przegląd #' + j.id + ': sprawna', 'POST', '/api/jobs/' + j.id + '/complete', { result: 'ok' })),
-        btn('Uszkodzona', damaged, 'danger'));
-    }
-    const res = j.result ? pill(j.result === 'ok' ? 'sprawna' : 'uszkodzona', j.result === 'ok' ? 'p-ok' : 'p-err') : el('span', '–', 'muted');
-    const resTd = el('td'); resTd.append(res);
-    if (j.damage_description) resTd.append(el('div', j.damage_description, 'small err'));
-    if (j.repair_cost) resTd.append(el('div', 'wycena ' + zl(j.repair_cost), 'small'));
-    if (j.scooter_status_after) resTd.append(el('div', '→ ' + (STATUS_PL[j.scooter_status_after] || j.scooter_status_after), 'muted small'));
-    const st = el('td'); st.append(pill(JOB_PL[j.status], j.status === 'completed' ? 'p-ok' : j.status === 'in_progress' ? 'p-info' : 'p-warn'));
-    tr.append(el('td', j.id), el('td', j.scooter_id), el('td', j.description), st, resTd, actions);
-    ti.append(tr);
-  }
+  syncKanban(sorted.filter(j => j.type === 'inspection'), jobs.ok ? '' : 'Maintenance niedostępny (' + jobs.status + ')');
 
-  const ts = $('s-services'); ts.replaceChildren();
+  const ts = $('s-services');
   const services = sorted.filter(j => j.type !== 'inspection');
-  if (jobs.ok && !services.length) emptyRow(ts, 6, 'Brak zleceń serwisowych.');
-  for (const j of services) {
-    const tr = el('tr'), actions = el('td');
-    if (j.status === 'pending') actions.append(btn('Rozpocznij', () => act('Zlecenie #' + j.id, 'POST', '/api/jobs/' + j.id + '/start')));
-    if (j.status === 'in_progress') actions.append(btn('Zakończ serwis', () => act('Zlecenie #' + j.id + ' zakończone', 'POST', '/api/jobs/' + j.id + '/complete')));
-    const st = el('td'); st.append(pill(JOB_PL[j.status], j.status === 'completed' ? 'p-ok' : j.status === 'in_progress' ? 'p-info' : 'p-warn'));
-    tr.append(el('td', j.id), el('td', JOB_TYPE_PL[j.type]), el('td', j.scooter_id), el('td', j.description), st, actions);
-    ts.append(tr);
-  }
+  syncList(ts, services, j => j.id, sj,
+    j => {
+      const tr = el('tr'), actions = el('td');
+      if (j.status === 'pending') actions.append(btn('Rozpocznij', () => act('Zlecenie #' + j.id, 'POST', '/api/jobs/' + j.id + '/start')));
+      if (j.status === 'in_progress') actions.append(btn('Zakończ serwis', () => act('Zlecenie #' + j.id + ' zakończone', 'POST', '/api/jobs/' + j.id + '/complete')));
+      const st = el('td'); st.append(pillFor(j.status));
+      tr.append(el('td', j.id), el('td', JOB_TYPE_PL[j.type]), el('td', j.scooter_id), el('td', j.description),
+        el('td', j.created_at ? fmtDate(j.created_at) : '—', 'small num'), el('td', j.completed_at ? fmtDate(j.completed_at) : '—', 'small num'), st, actions);
+      return tr;
+    },
+    () => emptyTr(8, jobs.ok ? 'Brak zleceń serwisowych.' : 'Maintenance niedostępny (' + jobs.status + ')'));
 
-  const tf = $('s-fleet'); tf.replaceChildren();
-  if (!fleet.ok) emptyRow(tf, 6, 'Flota niedostępna (' + fleet.status + ')');
-  else if (!fleet.data.length) emptyRow(tf, 6, 'Brak hulajnóg. Dodaj pierwszą poniżej.');
-  else for (const s of fleet.data) {
-    const tr = el('tr'), c = el('td'), st = el('td'), sv = el('td');
-    c.append(cat(s.category));
-    st.append(pill(STATUS_PL[s.status] || s.status, STATUS_PILL[s.status] || 'p-mute'));
-    if (s.status === 'reserved') st.append(el('div', 'płatność #' + s.reserved_payment_id + ' do ' + fmtDate(s.reserved_until), 'muted small'));
-    if (s.status === 'rented' && s.rental_due_at) {
-      const late = new Date(s.rental_due_at) < new Date();
-      st.append(el('div', (late ? 'PO TERMINIE, ' : '') + 'zwrot do ' + fmtDate(s.rental_due_at), 'small ' + (late ? 'err' : 'muted')));
-    }
-    const bar = el('span', null, 'bar' + (s.rentals_since_service >= SERVICE_INTERVAL ? ' full' : ''));
-    const fill = el('i'); fill.style.width = Math.min(100, 100 * s.rentals_since_service / SERVICE_INTERVAL) + '%'; bar.append(fill);
-    sv.append(bar, el('span', s.rentals_since_service + '/' + SERVICE_INTERVAL, 'small'));
-    tr.append(el('td', s.id), el('td', s.serial_number, 'mono'), el('td', s.name + ' · ' + s.model), c, st, sv);
-    tf.append(tr);
-  }
+  const tf = $('s-fleet');
+  syncList(tf, fleet.ok ? fleet.data : [], s => s.id, sj, buildFleetCard,
+    () => el('p', fleet.ok ? 'Brak hulajnóg. Dodaj pierwszą poniżej.' : 'Flota niedostępna (' + fleet.status + ')', 'muted'));
 
-  const td = $('s-deposits'); td.replaceChildren();
-  if (ins.status === 403) emptyRow(td, 8, 'Brak albo błędny klucz obsługi (403) - lista zawiera dane osobowe klientów.');
-  else if (!ins.ok) emptyRow(td, 8, 'Insurance niedostępny (' + ins.status + ')');
-  else if (!ins.data.length) emptyRow(td, 8, 'Brak ubezpieczeń.');
-  else for (const i of ins.data.slice().reverse()) {
-    const tr = el('tr'), st = el('td'), d = DEPOSIT[i.deposit_status] || [i.deposit_status, 'p-mute'];
-    st.append(pill(d[0], d[1]));
-    if (i.damage_description) st.append(el('div', i.damage_description, 'small err'));
-    const who = el('td'); who.append(el('div', i.insured.first_name + ' ' + i.insured.last_name), el('div', i.insured.email + ' · ' + i.insured.phone, 'muted small'));
-    const settle = el('td', null, 'small');
-    if (i.settlement) {
-      const s = i.settlement;
-      settle.append(el('div', 'zwrot ' + zl(s.deposit_refund) + ' · potrącono ' + zl(s.deposit_deducted)));
-      if (s.repair_cost) settle.append(el('div', 'naprawa ' + zl(s.repair_cost) + ' (ZGON ' + zl(s.insurer_payout) + ')', 'muted'));
-      if (s.late_days) settle.append(el('div', 'spóźnienie ' + s.late_days + ' dni: ' + zl(s.late_fee), 'muted'));
-      if (s.amount_due) settle.append(el('div', 'dopłata ' + zl(s.amount_due), 'err'));
-    } else settle.append(el('span', '–', 'muted'));
-    tr.append(el('td', i.id), who, el('td', i.scooter_id + ' (' + i.category + ')'), el('td', i.policy_name),
-      el('td', zl(i.total_due)), el('td', zl(i.deposit_amount)), st, settle);
-    td.append(tr);
-  }
+  const td = $('s-deposits');
+  syncList(td, ins.ok ? ins.data.slice().reverse() : [], i => i.id, sj,
+    i => {
+      const tr = el('tr'), st = el('td'), d = DEPOSIT[i.deposit_status] || [i.deposit_status, 'p-mute'];
+      st.append(pill(d[0], d[1]));
+      if (i.damage_description) st.append(el('div', i.damage_description, 'small err'));
+      const who = el('td'); who.append(el('div', i.insured.first_name + ' ' + i.insured.last_name), el('div', i.insured.email + ' · ' + i.insured.phone, 'muted small'));
+      const settle = el('td', null, 'small num');
+      if (i.settlement) {
+        const s = i.settlement;
+        settle.append(el('div', 'zwrot ' + zl(s.deposit_refund) + ' · potrącono ' + zl(s.deposit_deducted)));
+        if (s.repair_cost) settle.append(el('div', 'naprawa ' + zl(s.repair_cost) + ' (ZGON ' + zl(s.insurer_payout) + ')', 'muted'));
+        if (s.late_days) settle.append(el('div', 'spóźnienie ' + s.late_days + ' dni: ' + zl(s.late_fee), 'muted'));
+        if (s.amount_due) settle.append(el('div', 'dopłata ' + zl(s.amount_due), 'err'));
+      } else settle.append(el('span', '–', 'muted'));
+      tr.append(el('td', i.id), who, el('td', i.scooter_id + ' (' + i.category + ')'), el('td', i.policy_name),
+        el('td', zl(i.total_due), 'num'), el('td', zl(i.deposit_amount), 'num'), st, settle);
+      return tr;
+    },
+    () => emptyTr(8, ins.status === 403 ? 'Brak albo błędny klucz obsługi (403) - lista zawiera dane osobowe klientów.'
+      : !ins.ok ? 'Insurance niedostępny (' + ins.status + ')' : 'Brak ubezpieczeń.'));
 
-  const tpay = $('s-payments'); tpay.replaceChildren();
-  if (!pays.ok) emptyRow(tpay, 8, 'Payment niedostępny (' + pays.status + ')');
-  else if (!pays.data.length) emptyRow(tpay, 8, 'Brak płatności.');
-  else for (const p of pays.data.slice().reverse().slice(0, 30)) {
-    const tr = el('tr'), st = el('td'), res = el('td', null, 'small'), ps = PAYMENT_PL[p.status] || [p.status, 'p-mute'];
-    st.append(pill(ps[0], ps[1]));
-    if (p.status === 'pending' && p.reserved_until) st.append(el('div', 'rezerwacja do ' + fmtDate(p.reserved_until), 'muted small'));
-    if (p.status === 'closed') {
-      res.append(el('div', 'zwrot ' + zl(p.deposit_refund), 'ok'));
-      if (p.amount_due) res.append(el('div', 'dopłata ' + zl(p.amount_due), 'err'));
-    } else res.append(el('span', '–', 'muted'));
-    tr.append(el('td', p.id), el('td', p.scooter_id + ' (' + p.category + ')'), el('td', p.rental_days), el('td', zl(p.amount)),
-      el('td', p.insurance_id ? zl(p.premium) + ' + ' + zl(p.deposit) : 'brak ubezpieczenia', p.insurance_id ? '' : 'muted'),
-      el('td', zl(p.total_amount)), st, res);
-    tpay.append(tr);
-  }
+  const tpay = $('s-payments');
+  syncList(tpay, pays.ok ? pays.data.slice().reverse().slice(0, 30) : [], p => p.id, sj,
+    p => {
+      const tr = el('tr'), st = el('td'), res = el('td', null, 'small num'), ps = PAYMENT_PL[p.status] || [p.status, 'p-mute'];
+      st.append(pill(ps[0], ps[1]));
+      if (p.status === 'pending' && p.reserved_until) st.append(el('div', 'rezerwacja do ' + fmtDate(p.reserved_until), 'muted small'));
+      if (p.status === 'closed') {
+        res.append(el('div', 'zwrot ' + zl(p.deposit_refund), 'ok'));
+        if (p.amount_due) res.append(el('div', 'dopłata ' + zl(p.amount_due), 'err'));
+      } else res.append(el('span', '–', 'muted'));
+      tr.append(el('td', p.id), el('td', p.scooter_id + ' (' + p.category + ')'), el('td', p.rental_days), el('td', zl(p.amount), 'num'),
+        el('td', p.insurance_id ? zl(p.premium) + ' + ' + zl(p.deposit) : 'brak ubezpieczenia', p.insurance_id ? 'num' : 'muted'),
+        el('td', zl(p.total_amount), 'num'), st, res);
+      return tr;
+    },
+    () => emptyTr(8, !pays.ok ? 'Payment niedostępny (' + pays.status + ')' : 'Brak płatności.'));
 
-  const tp = $('s-policies'); tp.replaceChildren();
-  if (!pol.ok) emptyRow(tp, 8, 'Policy Service niedostępny (' + pol.status + ')');
-  else for (const p of pol.data) {
-    const tr = el('tr'), st = el('td'), cats = el('td');
-    st.append(pill(p.active ? 'aktywna' : 'wycofana', p.active ? 'p-ok' : 'p-mute'));
-    if (p.active) st.append(btn('Wycofaj', () => act('Wycofanie polisy ' + p.name, 'POST', '/api/policies/' + p.id + '/deactivate')));
-    for (const c of p.covered_categories) { cats.append(cat(c), document.createTextNode(' ')); }
-    const name = el('td'); name.append(el('b', p.name), el('div', p.provider, 'muted small'));
-    tr.append(el('td', p.id), name, el('td', p.conditions, 'small'), el('td', p.rate_percent + '%'),
-      el('td', [p.deposits.S, p.deposits.A, p.deposits.B, p.deposits.C].join(' / ') + ' zł', 'small'), el('td', zl(p.max_coverage_pln), 'small'), cats, st);
-    tp.append(tr);
-  }
+  const tp = $('s-policies');
+  syncList(tp, pol.ok ? pol.data : [], p => p.id, sj,
+    p => {
+      const tr = el('tr'), st = el('td'), cats = el('td');
+      st.append(pill(p.active ? 'aktywna' : 'wycofana', p.active ? 'p-ok' : 'p-mute'));
+      if (p.active) st.append(btn('Wycofaj', () => act('Wycofanie polisy ' + p.name, 'POST', '/api/policies/' + p.id + '/deactivate')));
+      for (const c of p.covered_categories) { cats.append(cat(c), document.createTextNode(' ')); }
+      const name = el('td'); name.append(el('b', p.name), el('div', p.provider, 'muted small'));
+      tr.append(el('td', p.id), name, el('td', p.conditions, 'small'), el('td', p.rate_percent + '%', 'num'),
+        el('td', [p.deposits.S, p.deposits.A, p.deposits.B, p.deposits.C].join(' / ') + ' zł', 'small num'), el('td', zl(p.max_coverage_pln), 'small num'), cats, st);
+      return tr;
+    },
+    () => emptyTr(8, 'Policy Service niedostępny (' + pol.status + ')'));
 }
 
 // ------------------------------------------------------------- panel techniczny
@@ -721,9 +1280,12 @@ async function getJson(path) {
   catch (e) { return { ok: false, data: null }; }
 }
 
+const lastInfra = { up: {}, queues: null };
+
 async function loadInfra() {
   const [g, e, q] = await Promise.all([getJson('/infra/gateway'), getJson('/infra/eureka'), getJson('/infra/queues')]);
   setBadge('gw', 'Bramka', g.ok && g.data && g.data.status === 'ok' ? 'ok' : 'err');
+  lastInfra.gw = g.ok && g.data && g.data.status === 'ok';
   let apps = e.ok && e.data && e.data.applications ? e.data.applications.application || [] : [];
   if (!Array.isArray(apps)) apps = [apps];
   for (const name of SERVICES) {
@@ -732,10 +1294,13 @@ async function loadInfra() {
     if (!Array.isArray(inst)) inst = inst ? [inst] : [];
     const up = inst.filter(i => i.status === 'UP');
     const label = name.replace('-SERVICE', '');
-    if (!up.length) { setBadge(name, label + ': brak w Eurece', 'err'); continue; }
-    setBadge(name, label + ' :' + (up[0].port && up[0].port['$'] ? up[0].port['$'] : '?'), 'ok');
+    if (!up.length) { setBadge(name, label + ': brak w Eurece', 'err'); lastInfra.up[name] = null; continue; }
+    const port = up[0].port && up[0].port['$'] ? up[0].port['$'] : '?';
+    setBadge(name, label + ' :' + port, 'ok');
+    lastInfra.up[name] = port;
   }
   const queues = q.ok && Array.isArray(q.data) ? q.data : null;
+  lastInfra.queues = queues;
   for (const name of QUEUES) {
     if (!queues) { setBadge(name, name + ': RabbitMQ niedostępny', 'err'); continue; }
     const x = queues.find(z => z.name === name);
@@ -744,6 +1309,130 @@ async function loadInfra() {
     const dlq = name === 'pawoom.dead-letter';
     const label = name + ': ' + ready + (unacked ? ' (+' + unacked + ')' : '') + (dlq ? '' : ' · konsumenci ' + consumers);
     setBadge(name, label, (ready || unacked) ? (dlq ? 'err' : 'warn') : (dlq || consumers ? 'ok' : 'warn'));
+  }
+  updateMap();
+}
+
+// ------------------------------------------------------------- mapa architektury (SVG)
+
+const SVGNS = 'http://www.w3.org/2000/svg';
+function sv(tag, attrs, text) {
+  const n = document.createElementNS(SVGNS, tag);
+  for (const k in (attrs || {})) n.setAttribute(k, attrs[k]);
+  if (text !== undefined) n.textContent = text;
+  return n;
+}
+const SVC_LABEL = { 'SCOOTER-SERVICE': 'Scooter', 'PAYMENT-SERVICE': 'Payment', 'INSURANCE-SERVICE': 'Insurance', 'MAINTENANCE-SERVICE': 'Maintenance', 'POLICY-SERVICE': 'Policy' };
+const QUEUE_CONSUMER = { 'scooter.payment-events': 'SCOOTER-SERVICE', 'insurance.payment-events': 'INSURANCE-SERVICE', 'insurance.inspection-events': 'INSURANCE-SERVICE',
+  'maintenance.scooter-events': 'MAINTENANCE-SERVICE', 'payment.deposit-events': 'PAYMENT-SERVICE' };
+const EVENT_FLOWS = {
+  PaymentCompleted: { from: 'PAYMENT-SERVICE', queues: ['scooter.payment-events', 'insurance.payment-events'] },
+  ScooterReturned: { from: 'SCOOTER-SERVICE', queues: ['maintenance.scooter-events'] },
+  InspectionCompleted: { from: 'MAINTENANCE-SERVICE', queues: ['insurance.inspection-events'] },
+  DepositSettled: { from: 'INSURANCE-SERVICE', queues: ['payment.deposit-events'] }
+};
+const mapGeo = { svc: {}, q: {}, ex: { x: 18, y: 190, w: 952, h: 44 }, gw: { x: 10, y: 44, w: 130, h: 50 } };
+
+function mapNode(id, g, title, sub) {
+  const n = sv('g', { class: 'node', id: id });
+  n.append(sv('rect', { x: g.x, y: g.y, width: g.w, height: g.h, rx: 9 }),
+    sv('text', { x: g.x + g.w / 2, y: g.y + g.h / 2 - (sub ? 2 : -4), 'font-weight': 700 }, title),
+    sv('text', { x: g.x + g.w / 2, y: g.y + g.h / 2 + 13, class: 'sub' }, sub || ''));
+  if (!sub) n.lastChild.remove();
+  return n;
+}
+
+function buildMap() {
+  const svg = $('arch');
+  svg.replaceChildren();
+  SERVICES.forEach((s, i) => { mapGeo.svc[s] = { x: 180 + i * 156, y: 44, w: 136, h: 50 }; });
+  QUEUES.forEach((q, i) => { mapGeo.q[q] = { x: 18 + i * 160, y: 330, w: 152, h: 64 }; });
+  const edges = sv('g'), nodes = sv('g');
+  const edge = (id, d, cls) => edges.append(sv('path', { id: id, d: d, class: 'edge ' + (cls || '') }));
+  // bramka -> usługi (szyna nad usługami)
+  const gwc = mapGeo.gw.x + mapGeo.gw.w / 2;
+  SERVICES.forEach(s => { const g = mapGeo.svc[s], cx = g.x + g.w / 2; edge('gw:' + s, 'M' + gwc + ',' + mapGeo.gw.y + ' V16 H' + cx + ' V' + g.y); });
+  // wydawcy -> exchange; exchange -> kolejki; kolejki -> konsumenci
+  const ex = mapGeo.ex;
+  for (const f of Object.values(EVENT_FLOWS)) { const g = mapGeo.svc[f.from], cx = g.x + g.w / 2; edge('pub:' + f.from, 'M' + cx + ',' + (g.y + g.h) + ' V' + ex.y); }
+  QUEUES.forEach(q => {
+    const g = mapGeo.q[q], cx = g.x + g.w / 2;
+    edge('ex:' + q, 'M' + cx + ',' + (ex.y + ex.h) + ' V' + g.y, q === 'pawoom.dead-letter' ? 'dlq' : '');
+    if (QUEUE_CONSUMER[q]) { const s = mapGeo.svc[QUEUE_CONSUMER[q]], sx = s.x + s.w / 2; edge('con:' + q, 'M' + cx + ',' + g.y + ' C' + cx + ',270 ' + sx + ',150 ' + sx + ',' + (s.y + s.h), 'con'); }
+  });
+  svg.append(edges);
+  nodes.append(mapNode('n-gw', mapGeo.gw, 'API Gateway', ':8080'));
+  SERVICES.forEach(s => nodes.append(mapNode('n-' + s, mapGeo.svc[s], SVC_LABEL[s], '–')));
+  const exn = mapNode('n-ex', ex, 'exchange pawoom.events', 'topic · zdarzenia domenowe');
+  nodes.append(exn);
+  QUEUES.forEach(q => { const qn = mapNode('n-' + q, mapGeo.q[q], q, '–'); qn.querySelector('text').setAttribute('font-size', '10.5'); nodes.append(qn); });
+  svg.append(nodes, sv('g', { id: 'pkts' }));
+  svg.append(sv('text', { x: 18, y: 426, class: 'legend' }, '── HTTP przez bramkę i Eurekę   ┄ konsument w tle (RabbitMQ)   ● paczka = zdarzenie z logu zapytań'));
+  updateMap();
+}
+
+function updateMap() {
+  if (!$('n-gw')) return;
+  $('n-gw').classList.toggle('down', lastInfra.gw === false);
+  SERVICES.forEach(s => {
+    const n = $('n-' + s), port = lastInfra.up[s];
+    n.classList.toggle('down', port === null);
+    n.querySelector('.sub').textContent = port === null ? 'brak w Eurece' : port === undefined ? '…' : 'UP :' + port;
+  });
+  QUEUES.forEach(q => {
+    const n = $('n-' + q), x = lastInfra.queues && lastInfra.queues.find(z => z.name === q);
+    n.classList.toggle('down', !x);
+    n.querySelector('.sub').textContent = !x ? 'brak danych' : (x.messages_ready || 0) + ' wiad.' + (q === 'pawoom.dead-letter' ? '' : ' · konsumenci ' + (x.consumers || 0));
+  });
+}
+
+function nodeHit(id) {
+  const n = $(id);
+  if (!n) return;
+  n.classList.remove('hit'); void n.getBoundingClientRect(); n.classList.add('hit');
+  setTimeout(() => n.classList.remove('hit'), 800);
+}
+
+let packetsInFlight = 0;
+function fly(pathId, ms) {
+  return new Promise(resolve => {
+    const path = $(pathId), layer = $('pkts');
+    if (!path || !layer || reduced() || packetsInFlight > 14) { resolve(); return; }
+    packetsInFlight++;
+    const dot = sv('circle', { r: 6, class: 'pkt', cx: 0, cy: 0 });
+    layer.append(dot);
+    const len = path.getTotalLength(), t0 = performance.now();
+    const step = now => {
+      const k = Math.min(1, (now - t0) / ms), p = path.getPointAtLength(len * k);
+      dot.setAttribute('transform', 'translate(' + p.x + ' ' + p.y + ')');
+      if (k < 1) requestAnimationFrame(step); else { dot.remove(); packetsInFlight--; resolve(); }
+    };
+    requestAnimationFrame(step);
+  });
+}
+
+async function fireEvent(name) {
+  if (view !== 'tech' || !$('arch')) return;
+  const f = EVENT_FLOWS[name];
+  nodeHit('n-' + f.from);
+  await fly('pub:' + f.from, 520);
+  nodeHit('n-ex');
+  await Promise.all(f.queues.map(async q => {
+    await fly('ex:' + q, 420);
+    nodeHit('n-' + q);
+    await fly('con:' + q, 520);
+    nodeHit('n-' + QUEUE_CONSUMER[q]);
+  }));
+}
+
+// Wywoływane dla każdego nowego wiersza logu: tylko prawdziwe, udane wywołania publikujące zdarzenia.
+function onLogRow(r) {
+  if (!/^POST/.test(r.method) || !(r.status >= 200 && r.status < 300)) return;
+  if (/^\/api\/payments\/\d+\/pay$/.test(r.path)) fireEvent('PaymentCompleted');
+  else if (/^\/api\/scooters\/\d+\/return$/.test(r.path)) fireEvent('ScooterReturned');
+  else if (/^\/api\/jobs\/\d+\/complete$/.test(r.path) && /"type"\s*:\s*"inspection"/.test(r.text)) {
+    fireEvent('InspectionCompleted');
+    setTimeout(() => fireEvent('DepositSettled'), reduced() ? 0 : 1800);   // Insurance rozlicza kaucję po InspectionCompleted
   }
 }
 
@@ -897,6 +1586,7 @@ function exchangeBox(r) {
   return box;
 }
 
+
 async function runNeg(i) {
   const t = NEG[i], cell = $('neg-res-' + i), b = $('neg-btn-' + i);
   b.disabled = true; cell.textContent = '…'; cell.className = 'res muted';
@@ -906,10 +1596,10 @@ async function runNeg(i) {
     const r = await t.run();
     pass = r.status === t.expect;
     cell.textContent = (pass ? '✔ ' : '✘ ') + r.status + ' ' + cut(detailOf(r), 80);
-    cell.className = 'res ' + (pass ? 'ok' : 'err');
+    cell.className = 'res ' + (pass ? 'ok' : 'err') + ' pop';   // „pop” uruchamia animację wyniku
   } catch (e) {
     cell.textContent = '✘ błąd przygotowania: ' + e.message;
-    cell.className = 'res err';
+    cell.className = 'res err pop';
   }
   const xd = $('neg-xd-' + i);
   xd.replaceChildren();
@@ -931,15 +1621,39 @@ async function runNeg(i) {
 async function runAllNeg() {
   $('neg-all').disabled = true;
   let ok = 0, n = 0;
+  const total = NEG.filter(t => !t.group).length, bar = $('neg-bar').firstElementChild;
+  bar.style.transform = 'scaleX(0)';
   for (let i = 0; i < NEG.length; i++) {
     if (NEG[i].group) continue;
-    n++; $('neg-sum').textContent = 'Test ' + n + '…';
+    n++; $('neg-sum').textContent = n + ' / ' + total;
     if (await runNeg(i)) ok++;
+    bar.style.transform = 'scaleX(' + (n / total) + ')';
   }
   $('neg-sum').textContent = ok + ' z ' + n + ' OK';
   $('neg-sum').className = ok === n ? 'ok' : 'err';
   flashText('Testy negatywne: ' + ok + ' z ' + n + ' OK', ok === n);
   $('neg-all').disabled = false;
+}
+
+// ------------------------------------------------------------- okno edycji hulajnogi
+
+let editingScooter = null, editOpener = null;
+function closeEdit() {
+  $('edit-bg').classList.remove('open'); editingScooter = null;
+  if (editOpener && document.body.contains(editOpener)) editOpener.focus();
+  editOpener = null;
+}
+function editScooter(s) {
+  editingScooter = s;
+  editOpener = document.activeElement;
+  $('edit-title').textContent = 'Edycja hulajnogi #' + s.id;
+  $('e-serial').value = s.serial_number; $('e-name').value = s.name;
+  $('e-model').value = s.model; $('e-cat').value = s.category;
+  const locked = s.status === 'reserved' || s.status === 'rented';
+  $('e-cat').disabled = locked;
+  $('e-hint').textContent = locked ? 'Kategorii nie można zmienić, gdy hulajnoga jest zarezerwowana lub wypożyczona.' : '';
+  $('edit-bg').classList.add('open');
+  $('e-serial').focus();
 }
 
 // ------------------------------------------------------------- nawigacja i start
@@ -950,9 +1664,12 @@ function refresh(silent) {
   if (view === 'tech') loadInfra();
 }
 
+let viewShown = false;
 function showView(name) {
   view = name;
-  for (const [k] of VIEWS) { $('view-' + k).hidden = k !== name; $('nav-' + k).className = k === name ? 'on' : ''; }
+  const apply = () => { for (const [k] of VIEWS) { $('view-' + k).hidden = k !== name; $('nav-' + k).className = k === name ? 'on' : ''; $('nav-' + k).setAttribute('aria-current', k === name ? 'page' : 'false'); } };
+  if (viewShown) withTransition(apply); else apply();
+  viewShown = true;
   if (location.hash.slice(1) !== name) history.replaceState(null, '', '#' + name);
   refresh();
 }
@@ -971,12 +1688,24 @@ function wire() {
   $('c-filter').onchange = loadClientScooters;
   $('c-days').oninput = () => { updateSummary(); if (chosen.scooter) loadClientPolicies(); };
   $('c-pay').onclick = payAndRide;
+  document.querySelector('#c-rentals .rental-clear').onclick = () => { saveRentals([]); renderRentals(); };
   $('s-scooter-form').onsubmit = async e => {
     e.preventDefault();
     const id = Number($('s-id').value);
     const r = await act('Dodanie hulajnogi', 'POST', '/api/scooters', {
       id: id, serial_number: $('s-serial').value.trim(), name: $('s-name').value.trim() + ' ' + id, model: $('s-model').value.trim(), category: $('s-cat').value });
     if (r.ok) { $('s-id').value = rid() % 100000; $('s-serial').value = 'SEG-' + new Date().getFullYear() + '-' + String(rid()).slice(-5); }
+  };
+  $('edit-x').onclick = closeEdit;
+  $('edit-bg').onclick = e => { if (e.target === $('edit-bg')) closeEdit(); };
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && editingScooter) closeEdit(); });
+  $('edit-form').onsubmit = async e => {
+    e.preventDefault();
+    const s = editingScooter; if (!s) return;
+    const r = await act('Edycja hulajnogi #' + s.id, 'PUT', '/api/scooters/' + s.id, {
+      serial_number: $('e-serial').value.trim().toUpperCase(), name: $('e-name').value.trim(),
+      model: $('e-model').value.trim(), category: $('e-cat').value });
+    if (r.ok) closeEdit();
   };
   $('s-job-form').onsubmit = e => {
     e.preventDefault();
@@ -1000,17 +1729,24 @@ function wire() {
 }
 
 function init() {
+  if (!document.startViewTransition) document.documentElement.classList.add('no-vt');
+  initTheme();
   const nav = $('nav');
-  for (const [k, label] of VIEWS) { const b = el('button', label); b.id = 'nav-' + k; b.onclick = () => showView(k); nav.append(b); }
+  for (const [k, label] of VIEWS) { const b = el('button', label); b.type = 'button'; b.id = 'nav-' + k; b.onclick = () => showView(k); nav.append(b); }
   const sub = $('subnav');
-  for (const [k, label] of SUBTABS) { const b = el('button', label); b.id = 'sub-' + k; b.onclick = () => showSubtab(k); sub.append(b); }
+  for (const [k, label] of SUBTABS) { const b = el('button', label); b.type = 'button'; b.id = 'sub-' + k; b.onclick = () => showSubtab(k); sub.append(b); }
   const infra = $('infra');
   for (const k of ['gw'].concat(SERVICES, QUEUES)) { const b = el('span', k, 'badge'); b.id = 'bd-' + k; infra.append(b); }
   $('s-id').value = rid() % 100000;
   $('s-serial').value = 'SEG-' + new Date().getFullYear() + '-' + String(rid()).slice(-5);
   wire();
   renderNeg();
+  buildMap();
   showSubtab('events');
+  // Szkielety zamiast pustych tabel w czasie pierwszego ładowania.
+  skeletonCards($('c-scooters'), 4);
+  skeletonCards($('s-fleet'), 3);
+  for (const id of ['s-services', 's-deposits', 's-payments', 's-policies']) skeletonRows($(id), 8, 3);
   loadPricing().then(() => { const h = location.hash.slice(1); showView(VIEWS.some(v => v[0] === h) ? h : 'client'); });
   loadInfra();
   setInterval(() => {
@@ -1020,6 +1756,7 @@ function init() {
     // Nie przebudowujemy tabeli, gdy obsługa właśnie wpisuje opis usterki (kursor zostaje w polu).
     else if (view === 'staff' && !(document.activeElement && document.activeElement.classList.contains('dmg'))) loadStaff();
   }, 5000);
+  setInterval(tickDue, 1000);   // odliczanie do terminu zwrotu działa lokalnie, bez zapytań
 }
 
 init();

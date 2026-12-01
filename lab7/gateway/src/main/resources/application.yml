@@ -20,6 +20,10 @@ spring:
             # LAB7: 10 s na odpowiedź. Zawarcie ubezpieczenia to dwa kolejne wywołania po 3 s
             # (PAYMENT-SERVICE, POLICY-SERVICE), więc kontrolowane 503 z usługi musi zdążyć wrócić.
             response-timeout: 10s
+            pool:
+              # Uvicorn zamyka bezczynne połączenia keep-alive po 5 s. Bramka musi porzucać je wcześniej,
+              # inaczej wysyła żądanie w martwe połączenie (PrematureCloseException -> 500/503 w GUI).
+              max-idle-time: 3s
           default-filters:
             - AddResponseHeader=X-Gateway, lab4
           routes:

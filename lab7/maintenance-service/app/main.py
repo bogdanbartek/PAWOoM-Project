@@ -24,6 +24,7 @@ import json
 import logging
 import os
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from urllib.error import HTTPError, URLError
 
 from fastapi import FastAPI, HTTPException, Request
@@ -153,7 +154,7 @@ def create_app(eureka_client=None, event_broker=None, database_path: str | None 
         # Zlecenie powstaje tylko dla hulajnogi, której istnienie potwierdziła usługa floty.
         await _call_scooter(request, f"/scooters/{data.scooter_id}", expected_id=data.scooter_id)
 
-        job = MaintenanceJob(**data.model_dump())
+        job = MaintenanceJob(**data.model_dump(), created_at=_now())
         with store.lock:
             if data.id in store.jobs:
                 raise HTTPException(status_code=409, detail="Job with this ID already exists")
@@ -270,7 +271,7 @@ async def _complete_inspection(
 
     # Krok 3: zakończenie i ewentualny serwis (uszkodzenie albo serwis okresowy).
     with store.lock:
-        completed = job.model_copy(update={"status": "completed"})
+        completed = job.model_copy(update={"status": "completed", "completed_at": _now()})
         store.jobs[job.id] = completed
         if job.scooter_status_after == "maintenance":
             if result == "damaged":
@@ -281,7 +282,7 @@ async def _complete_inspection(
                 description = f"Serwis okresowy (limit wypożyczeń od ostatniego serwisu) #{job.id}"
             follow_up = MaintenanceJob(
                 id=store.next_id(), scooter_id=job.scooter_id, type="service",
-                description=description[:500], follow_up_of=job.id,
+                description=description[:500], follow_up_of=job.id, created_at=_now(),
             )
             store.jobs[follow_up.id] = follow_up
     return completed
@@ -298,7 +299,7 @@ async def _complete_service(request: Request, job: MaintenanceJob) -> Maintenanc
         if exc.status_code != 409:
             raise
         status_after = None
-    return _save(store, job.model_copy(update={"status": "completed", "scooter_status_after": status_after}))
+    return _save(store, job.model_copy(update={"status": "completed", "scooter_status_after": status_after, "completed_at": _now()}))
 
 
 def _handle_scooter_returned(store: JobStore, event: dict) -> str:
@@ -315,13 +316,17 @@ def _handle_scooter_returned(store: JobStore, event: dict) -> str:
         job = MaintenanceJob(
             id=store.next_id(), scooter_id=parsed.scooter_id, type="inspection",
             description=f"Przegląd po zwrocie hulajnogi{serial}{late}", source_event_id=parsed.event_id,
-            payment_id=parsed.payment_id, late_days=parsed.late_days,
+            payment_id=parsed.payment_id, late_days=parsed.late_days, created_at=_now(),
         )
         store.jobs[job.id] = job
     return "created"
 
 
 # --------------------------------------------------------------- pomocnicze
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
 def _save(store: JobStore, job: MaintenanceJob) -> MaintenanceJob:

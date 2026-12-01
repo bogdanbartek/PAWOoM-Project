@@ -21,7 +21,7 @@ def initial_policies() -> dict[int, Policy]:
             rate_percent=5.0,
             deposits=Deposits(S=400.0, A=300.0, B=200.0, C=150.0),
             covered_categories=["A", "B", "C"],
-            max_coverage_pln=2000.0,
+            max_coverage_pln=500.0,
         ),
         Policy(
             id=2,
@@ -34,7 +34,7 @@ def initial_policies() -> dict[int, Policy]:
             rate_percent=8.0,
             deposits=Deposits(S=300.0, A=200.0, B=150.0, C=100.0),
             covered_categories=["S", "A", "B", "C"],
-            max_coverage_pln=5000.0,
+            max_coverage_pln=1500.0,
         ),
         Policy(
             id=3,
@@ -47,7 +47,7 @@ def initial_policies() -> dict[int, Policy]:
             rate_percent=12.0,
             deposits=Deposits(S=150.0, A=100.0, B=80.0, C=50.0),
             covered_categories=["S", "A"],
-            max_coverage_pln=10000.0,
+            max_coverage_pln=2500.0,
         ),
     ]
     return {policy.id: policy for policy in policies}

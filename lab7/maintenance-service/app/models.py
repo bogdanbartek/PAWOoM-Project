@@ -54,6 +54,9 @@ class MaintenanceJob(BaseModel):
     source_event_id: str | None = None
     # Zlecenie, z którego powstał automatyczny serwis po przeglądzie.
     follow_up_of: int | None = None
+    # Daty (ISO 8601, UTC): kiedy wpłynęło zlecenie i kiedy zakończono serwis (puste dla starszych rekordów).
+    created_at: str | None = None
+    completed_at: str | None = None
 
 
 class MaintenanceDetails(BaseModel):

@@ -37,6 +37,8 @@ public class StaffAccessFilter implements GlobalFilter, Ordered {
     private static final List<Rule> STAFF_ONLY = List.of(
         // Flota: nowe hulajnogi, ręczne wydanie oraz wywołania wewnętrzne (Payment, Maintenance).
         new Rule(HttpMethod.POST, "/api/scooters"),
+        new Rule(HttpMethod.PUT, "/api/scooters/*"),
+        new Rule(HttpMethod.DELETE, "/api/scooters/*"),
         new Rule(HttpMethod.POST, "/api/scooters/*/rent"),
         new Rule(HttpMethod.POST, "/api/scooters/*/reserve"),
         new Rule(HttpMethod.POST, "/api/scooters/*/release"),

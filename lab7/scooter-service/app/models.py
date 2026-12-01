@@ -29,6 +29,15 @@ class ScooterCreate(BaseModel):
     category: ScooterCategory
 
 
+class ScooterUpdate(BaseModel):
+    """Edycja danych katalogowych hulajnogi (`PUT /scooters/{id}`). Status zmieniają tylko operacje rent/return itd."""
+
+    serial_number: str = Field(pattern=SERIAL_NUMBER_PATTERN)
+    name: str = Field(min_length=1, max_length=100)
+    model: str = Field(min_length=1, max_length=100)
+    category: ScooterCategory
+
+
 class Scooter(BaseModel):
     # from_attributes=True pozwala zbudować odpowiedź bezpośrednio z wiersza ORM.
     model_config = ConfigDict(from_attributes=True)
